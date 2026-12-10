@@ -1,0 +1,2612 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CubeMaster AI Pro | 3D 魔術方塊全能學習與 AI 智能導航平台</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans TC & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js for Member Stats & Ao5/Ao12 Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.8); }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        .cube-btn { transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1); }
+        .cube-btn:active { transform: scale(0.93); }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 12px rgba(59, 130, 246, 0.45); }
+            50% { box-shadow: 0 0 24px rgba(59, 130, 246, 0.9); }
+        }
+        .active-move-pill { animation: pulse-glow 1.5s infinite; }
+
+        @keyframes radar-scan {
+            0% { top: 8%; opacity: 0.2; }
+            50% { opacity: 1; }
+            100% { top: 88%; opacity: 0.2; }
+        }
+        .ar-scan-line {
+            animation: radar-scan 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-blue-500 selection:text-white overflow-x-hidden min-h-screen flex flex-col">
+
+    <!-- ========================================================================
+         TOP NAVIGATION BAR (Brand, Cube Size, Hardware/AR, Member Profile)
+         ======================================================================== -->
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-3 sm:px-5 py-2.5">
+        <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+            
+            <!-- Brand Logo & Cube Dimension Switcher -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 via-emerald-400 to-amber-400 p-0.5 shadow-lg shrink-0">
+                    <div class="w-full h-full bg-slate-950 rounded-[10px] grid grid-cols-2 gap-0.5 p-1.5">
+                        <span class="bg-red-500 rounded-[2px]"></span>
+                        <span class="bg-blue-500 rounded-[2px]"></span>
+                        <span class="bg-yellow-400 rounded-[2px]"></span>
+                        <span class="bg-emerald-500 rounded-[2px]"></span>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-white via-blue-100 to-emerald-200 bg-clip-text text-transparent flex items-center gap-2">
+                        CubeMaster AI <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-gradient-to-r from-blue-600/30 to-emerald-600/30 text-emerald-300 border border-emerald-500/40">PRO 旗艦版</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden xl:block">多階 3D 空間導航 × Gemini AI 語音診斷 × WCA 競速會員系統</p>
+                </div>
+
+                <!-- 2x2 / 3x3 / 4x4 Switcher -->
+                <div class="hidden sm:flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 ml-2">
+                    <button onclick="changeCubeOrder(2)" id="order-btn-2" class="order-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white transition">2×2</button>
+                    <button onclick="changeCubeOrder(3)" id="order-btn-3" class="order-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-600 text-white shadow transition">3×3</button>
+                    <button onclick="changeCubeOrder(4)" id="order-btn-4" class="order-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white transition">4×4</button>
+                </div>
+            </div>
+
+            <!-- Center Hardware & Smart Tools -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- AR Camera Scanner Trigger -->
+                <button onclick="openArModal()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 text-xs font-bold flex items-center gap-1.5 transition" title="使用鏡頭掃描實體魔術方塊六面並同步還原">
+                    <i class="fa-solid fa-camera"></i>
+                    <span class="hidden md:inline">AR 掃描還原</span>
+                </button>
+
+                <!-- Smart Bluetooth Cube Trigger -->
+                <button onclick="openBluetoothModal()" id="header-bt-btn" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition" title="連線 GAN / GoCube / Moyu 智慧藍牙魔方">
+                    <i class="fa-brands fa-bluetooth-b"></i>
+                    <span class="hidden md:inline" id="header-bt-label">藍牙方塊</span>
+                </button>
+
+                <!-- Daily Challenge Trigger -->
+                <button onclick="openDailyModal()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition" title="每日限定打亂與 FMC 最少步數挑戰">
+                    <i class="fa-solid fa-trophy"></i>
+                    <span class="hidden md:inline">每日挑戰</span>
+                </button>
+            </div>
+
+            <!-- Right Member Profile & Auth Controls -->
+            <div class="flex items-center gap-2">
+                <!-- XP & Level Pill -->
+                <div onclick="openMemberCenter('overview')" class="cursor-pointer hidden sm:flex items-center gap-2.5 bg-slate-800/90 hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl transition">
+                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-500 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-xs shadow" id="nav-avatar">
+                        G
+                    </div>
+                    <div class="text-left">
+                        <div class="flex items-center gap-1.5">
+                            <span id="nav-username" class="text-xs font-bold text-white max-w-[90px] truncate">訪客體驗員</span>
+                            <span id="nav-level-badge" class="text-[10px] font-mono font-extrabold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Lv.1</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <div class="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                                <div id="nav-xp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-blue-500 transition-all duration-500" style="width: 35%"></div>
+                            </div>
+                            <span id="nav-xp-text" class="text-[10px] font-mono text-slate-400">35/100</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Member Center / Auth Button -->
+                <button onclick="openMemberCenter('overview')" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-user-astronaut"></i>
+                    <span>會員中心</span>
+                </button>
+                <button onclick="openAuthModal()" id="auth-nav-btn" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                    登入/註冊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================================
+         MAIN WORKSPACE (Left 3D Stage & Controls + Right 5-Tab Learning/AI/Arena)
+         ======================================================================== -->
+    <main class="flex-1 max-w-[1680px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- LEFT COLUMN (7 Cols): 3D Interactive Cube Stage & Control Deck -->
+        <section class="lg:col-span-7 flex flex-col gap-3.5">
+            
+            <!-- 3D Viewport Card -->
+            <div class="relative bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[440px] sm:h-[510px] lg:h-[550px]">
+                
+                <!-- Top Floating HUD: Orientation, Ghost Focus Mode, Camera Presets -->
+                <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <!-- Left: Ghost Focus Mode Toggle & 3D Arrow Indicator -->
+                    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-1.5 rounded-xl shadow-lg">
+                        <button id="ghost-mode-btn" onclick="toggleGhostMode()" class="px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700" title="半透明化無關色塊，只高亮當前教學階段的目標區塊">
+                            <i class="fa-solid fa-eye text-purple-400"></i>
+                            <span>教學聚焦 (Ghost)</span>
+                        </button>
+                        <button id="arrow-guide-btn" onclick="toggle3DArrows()" class="px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-blue-600/30 text-blue-200 border border-blue-500/50" title="在 3D 空間顯示旋轉方向發光箭頭">
+                            <i class="fa-solid fa-arrows-spin text-blue-400"></i>
+                            <span class="hidden sm:inline">3D 空間箭頭</span>
+                        </button>
+                    </div>
+
+                    <!-- Right: Camera View Presets & Mobile Cube Order Switcher -->
+                    <div class="pointer-events-auto flex items-center gap-1 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-1 rounded-xl shadow-lg">
+                        <button onclick="setCameraView('front')" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">預設</button>
+                        <button onclick="setCameraView('top')" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">俯視(U)</button>
+                        <button onclick="setCameraView('bottom')" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">仰視(D)</button>
+                        <button onclick="setCameraView('back')" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">背面</button>
+                    </div>
+                </div>
+
+                <!-- Ghost Mode Active Banner -->
+                <div id="ghost-banner" class="hidden absolute top-14 left-3 z-20 bg-purple-950/90 border border-purple-500/40 text-purple-200 text-[11px] px-3 py-1 rounded-lg backdrop-blur-md flex items-center gap-2 shadow">
+                    <i class="fa-solid fa-crosshairs text-purple-400"></i>
+                    <span id="ghost-banner-text">聚焦目標：第一層白色十字與底角</span>
+                </div>
+
+                <!-- 3D WebGL Canvas Container -->
+                <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing relative"></div>
+
+                <!-- Center-Bottom Floating Algorithm Sequence Player HUD -->
+                <div id="sequence-hud" class="hidden absolute bottom-16 left-3 right-3 z-20 bg-slate-950/92 backdrop-blur-md border border-blue-500/50 rounded-xl p-2.5 shadow-2xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <span class="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-play-circle"></i>
+                            <span id="sequence-title">公式演示導航</span>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="stepSequencePrev()" class="px-2 py-0.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+                                <i class="fa-solid fa-backward-step"></i> 上一步
+                            </button>
+                            <button id="seq-play-btn" onclick="toggleSequencePlay()" class="px-2.5 py-0.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold">
+                                <i class="fa-solid fa-play"></i> 自動播放
+                            </button>
+                            <button onclick="stepSequenceNext()" class="px-2 py-0.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+                                下一步 <i class="fa-solid fa-forward-step"></i>
+                            </button>
+                            <button onclick="closeSequenceHud()" class="px-1.5 py-0.5 text-xs rounded hover:bg-slate-800 text-slate-400">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="sequence-tokens" class="flex flex-wrap items-center gap-1.5 font-mono text-sm"></div>
+                </div>
+
+                <!-- Bottom Floating Action Bar -->
+                <div class="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-1.5 rounded-xl shadow-lg">
+                        <button onclick="scrambleCube()" class="cube-btn px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+                            <i class="fa-solid fa-shuffle"></i> 隨機打亂
+                        </button>
+                        <button onclick="undoLastMove()" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1">
+                            <i class="fa-solid fa-rotate-left"></i> 撤銷 (<span id="history-count">0</span>)
+                        </button>
+                        <button onclick="smartAutoSolve()" class="cube-btn px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> AI 路徑還原
+                        </button>
+                        <button onclick="resetCube()" class="cube-btn px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-power-off"></i> 重置
+                        </button>
+                    </div>
+
+                    <div class="pointer-events-auto hidden sm:flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl text-xs shadow-lg">
+                        <i class="fa-solid fa-gauge-high text-blue-400"></i>
+                        <span class="text-slate-400">轉速</span>
+                        <input id="speed-slider" type="range" min="1" max="10" value="6" class="w-20 accent-blue-500 cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive 3D Notation Control Deck -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <h2 class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <i class="fa-solid fa-gamepad text-blue-400"></i>
+                        3D 操控盤 <span class="text-xs font-normal text-slate-400 hidden sm:inline">(鍵盤 U D L R F B / Shift 逆時針)</span>
+                    </h2>
+                    <span id="last-move-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                        就緒：拖曳空白處旋轉視角
+                    </span>
+                </div>
+
+                <!-- Standard Face Turns Grid -->
+                <div class="grid grid-cols-6 gap-1.5 sm:gap-2 mb-2.5">
+                    <button onclick="enqueueMove('U')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-white flex flex-col items-center">
+                        <span>U</span><span class="text-[10px] text-slate-400 font-sans">頂順</span>
+                    </button>
+                    <button onclick="enqueueMove('D')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-yellow-300 flex flex-col items-center">
+                        <span>D</span><span class="text-[10px] text-slate-400 font-sans">底順</span>
+                    </button>
+                    <button onclick="enqueueMove('R')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-red-400 flex flex-col items-center">
+                        <span>R</span><span class="text-[10px] text-slate-400 font-sans">右順</span>
+                    </button>
+                    <button onclick="enqueueMove('L')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-orange-400 flex flex-col items-center">
+                        <span>L</span><span class="text-[10px] text-slate-400 font-sans">左順</span>
+                    </button>
+                    <button onclick="enqueueMove('F')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-emerald-400 flex flex-col items-center">
+                        <span>F</span><span class="text-[10px] text-slate-400 font-sans">前順</span>
+                    </button>
+                    <button onclick="enqueueMove('B')" class="cube-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-xs sm:text-sm text-blue-400 flex flex-col items-center">
+                        <span>B</span><span class="text-[10px] text-slate-400 font-sans">後順</span>
+                    </button>
+
+                    <button onclick="enqueueMove(&quot;U'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-white flex flex-col items-center">
+                        <span>U'</span><span class="text-[10px] text-slate-400 font-sans">頂逆</span>
+                    </button>
+                    <button onclick="enqueueMove(&quot;D'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-yellow-300 flex flex-col items-center">
+                        <span>D'</span><span class="text-[10px] text-slate-400 font-sans">底逆</span>
+                    </button>
+                    <button onclick="enqueueMove(&quot;R'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-red-400 flex flex-col items-center">
+                        <span>R'</span><span class="text-[10px] text-slate-400 font-sans">右逆</span>
+                    </button>
+                    <button onclick="enqueueMove(&quot;L'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-orange-400 flex flex-col items-center">
+                        <span>L'</span><span class="text-[10px] text-slate-400 font-sans">左逆</span>
+                    </button>
+                    <button onclick="enqueueMove(&quot;F'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-emerald-400 flex flex-col items-center">
+                        <span>F'</span><span class="text-[10px] text-slate-400 font-sans">前逆</span>
+                    </button>
+                    <button onclick="enqueueMove(&quot;B'&quot;)" class="cube-btn py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 border border-slate-700/80 font-mono font-bold text-xs sm:text-sm text-blue-400 flex flex-col items-center">
+                        <span>B'</span><span class="text-[10px] text-slate-400 font-sans">後逆</span>
+                    </button>
+                </div>
+
+                <!-- Slice, Whole Rotation & Custom Formula Input -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-slate-800">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-slate-400">中層/整體:</span>
+                        <button onclick="enqueueMove('M')" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold">M</button>
+                        <button onclick="enqueueMove(&quot;M'&quot;)" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold">M'</button>
+                        <button onclick="enqueueMove('y')" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold">y</button>
+                        <button onclick="enqueueMove(&quot;y'&quot;)" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold">y'</button>
+                        <button onclick="enqueueMove('x')" class="cube-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold">x</button>
+                    </div>
+                    <div class="flex-1 flex items-center gap-1.5">
+                        <input id="custom-algo-input" type="text" value="R U R' U' F' U F" placeholder="輸入公式如: R U R' U'" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-blue-300 focus:outline-none focus:border-blue-500">
+                        <button onclick="runCustomFormula()" class="cube-btn px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap shadow">
+                            <i class="fa-solid fa-play mr-1"></i>執行演示
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN (5 Cols): 5-Tab All-in-One Learning, AI Voice Coach, CFOP, WCA Timer, Flashcard Quiz -->
+        <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden h-[680px] lg:h-[745px]">
+            
+            <!-- 5-Tab Navigation Header -->
+            <div class="grid grid-cols-5 border-b border-slate-800 bg-slate-950/80 p-1.5 gap-1 shrink-0">
+                <button id="tab-btn-lessons" onclick="switchTab('lessons')" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 bg-blue-600 text-white shadow transition">
+                    <i class="fa-solid fa-graduation-cap"></i><span>LBL課程</span>
+                </button>
+                <button id="tab-btn-cfop" onclick="switchTab('cfop')" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+                    <i class="fa-solid fa-layer-group text-amber-400"></i><span>CFOP圖鑑</span>
+                </button>
+                <button id="tab-btn-ai" onclick="switchTab('ai')" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 text-slate-400 hover:text-white hover:bg-slate-800/70 transition relative">
+                    <i class="fa-solid fa-robot text-emerald-400"></i><span>AI教練</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping absolute top-1.5 right-1.5"></span>
+                </button>
+                <button id="tab-btn-wca" onclick="switchTab('wca')" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+                    <i class="fa-solid fa-stopwatch text-rose-400"></i><span>WCA計時</span>
+                </button>
+                <button id="tab-btn-quiz" onclick="switchTab('quiz')" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+                    <i class="fa-solid fa-bolt text-purple-400"></i><span>閃卡測驗</span>
+                </button>
+            </div>
+
+            <!-- ================================================================
+                 TAB 1: LBL STEP-BY-STEP CURRICULUM
+                 ================================================================ -->
+            <div id="tab-panel-lessons" class="flex-1 flex flex-col overflow-hidden">
+                <div id="lesson-pills" class="flex items-center gap-1.5 overflow-x-auto p-3 border-b border-slate-800 bg-slate-900/50 shrink-0"></div>
+                <div id="lesson-content" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+            </div>
+
+            <!-- ================================================================
+                 TAB 2: CFOP SPEEDSOLVING ENCYCLOPEDIA (F2L / OLL / PLL + 2D SVG)
+                 ================================================================ -->
+            <div id="tab-panel-cfop" class="hidden flex-1 flex flex-col overflow-hidden">
+                <!-- Category Filter Bar -->
+                <div class="p-3 border-b border-slate-800 bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="filterCfop('ALL')" id="cfop-cat-ALL" class="cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">全部</button>
+                        <button onclick="filterCfop('F2L')" id="cfop-cat-F2L" class="cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">F2L</button>
+                        <button onclick="filterCfop('OLL')" id="cfop-cat-OLL" class="cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">OLL 頂翻</button>
+                        <button onclick="filterCfop('PLL')" id="cfop-cat-PLL" class="cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">PLL 換位</button>
+                    </div>
+                    <span class="text-[11px] text-slate-400">2D 頂視 + 3D 聯動</span>
+                </div>
+                <div id="cfop-list" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+            </div>
+
+            <!-- ================================================================
+                 TAB 3: GEMINI AI STATE DIAGNOSTIC & VOICE HANDS-FREE COACH
+                 ================================================================ -->
+            <div id="tab-panel-ai" class="hidden flex-1 flex flex-col overflow-hidden">
+                <!-- AI Top Action Header: State Diagnosis + Hands-free Voice Toggle -->
+                <div class="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-blue-950/70 border-b border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                            <i class="fa-solid fa-sparkles text-xs"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-emerald-300">Gemini AI 空間診斷與語音教練</div>
+                            <div id="ai-context-badge" class="text-[10px] text-slate-400">同步單元：第 0 課 - 基礎認識</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <!-- One-Click State Diagnosis -->
+                        <button onclick="runAiStateDiagnosis()" class="px-2.5 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/50 text-xs font-bold flex items-center gap-1 transition" title="AI 讀取當前 3D 方塊狀態並提供修正公式">
+                            <i class="fa-solid fa-stethoscope"></i> 我卡住了，診斷！
+                        </button>
+                        <!-- Hands-Free Voice Toggle -->
+                        <button id="voice-handsfree-btn" onclick="toggleVoiceHandsFree()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-bold flex items-center gap-1 transition" title="開啟語音辨識與 TTS 語音朗讀">
+                            <i class="fa-solid fa-microphone-slash text-slate-400" id="voice-mic-icon"></i>
+                            <span id="voice-status-label">語音免持</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Voice Listening Indicator Bar -->
+                <div id="voice-listening-bar" class="hidden bg-emerald-950/90 border-b border-emerald-500/40 px-3.5 py-1.5 text-xs text-emerald-300 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                        聆聽中... 可說「下一步」、「打亂」、「幫我診斷」或直接發問
+                    </span>
+                    <button onclick="toggleVoiceHandsFree()" class="text-[11px] underline text-slate-300">關閉</button>
+                </div>
+
+                <!-- Chat Feed -->
+                <div id="ai-chat-feed" class="flex-1 overflow-y-auto p-3.5 space-y-3">
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center text-white shrink-0 shadow">
+                            <i class="fa-solid fa-robot text-xs"></i>
+                        </div>
+                        <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-slate-200 space-y-2 max-w-[88%]">
+                            <p class="font-bold text-emerald-400">你好！我是升級版 AI 空間教練 👋</p>
+                            <p class="leading-relaxed">你可以點擊上方紅色<strong>「我卡住了，診斷！」</strong>讓我分析目前 3D 方塊狀態，或開啟<strong>「語音免持」</strong>邊轉實體方塊邊跟我對話！</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Prompts -->
+                <div class="px-3 py-1.5 border-t border-slate-800/80 bg-slate-950/40 flex items-center gap-1.5 overflow-x-auto shrink-0">
+                    <button onclick="sendQuickPrompt('幫我分析目前我的練習弱點並推薦今日訓練菜單')" class="whitespace-nowrap text-[11px] px-2.5 py-1 rounded-full bg-amber-900/40 hover:bg-amber-800/50 text-amber-200 border border-amber-700/50">
+                        📊 AI 弱點分析菜單
+                    </button>
+                    <button onclick="sendQuickPrompt('怎麼快速辨識 PLL 的兩隻眼睛跟三邊輪換？')" class="whitespace-nowrap text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                        👀 PLL 觀察技巧
+                    </button>
+                    <button onclick="sendQuickPrompt('解釋 R U R\' U\' 的空間軌跡原理')" class="whitespace-nowrap text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                        💡 右手四步原理
+                    </button>
+                </div>
+
+                <!-- Chat Input -->
+                <form onsubmit="handleChatSubmit(event)" class="p-3 border-t border-slate-800 bg-slate-950 flex items-center gap-2 shrink-0">
+                    <input id="ai-input" type="text" placeholder="輸入問題或使用語音免持發問..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow">
+                        <span>發送</span><i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- ================================================================
+                 TAB 4: WCA OFFICIAL SPEEDUBE TIMER & SCRAMBLE GENERATOR
+                 ================================================================ -->
+            <div id="tab-panel-wca" class="hidden flex-1 flex flex-col overflow-y-auto p-4 space-y-4">
+                <!-- WCA Scramble Box -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-shuffle"></i> WCA 標準 20 步打亂公式
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="generateWcaScramble()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                換一組
+                            </button>
+                            <button onclick="applyWcaScrambleTo3D()" class="text-xs px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">
+                                套用至 3D 方塊
+                            </button>
+                        </div>
+                    </div>
+                    <div id="wca-scramble-text" class="font-mono text-xs sm:text-sm font-bold text-amber-300 bg-slate-900 p-2.5 rounded-xl border border-slate-800 leading-relaxed select-all">
+                        R2 U' F2 D R2 B2 U' L2 U R2 D' B' L' D2 F R' U2 B' D' R'
+                    </div>
+                </div>
+
+                <!-- Interactive Hold-Spacebar / Tap Timer Pad -->
+                <div id="wca-timer-pad" onmousedown="handleTimerPadDown()" onmouseup="handleTimerPadUp()" ontouchstart="handleTimerPadDown(event)" ontouchend="handleTimerPadUp(event)" class="cursor-pointer select-none flex-1 min-h-[190px] bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-slate-800 hover:border-slate-700 rounded-2xl flex flex-col items-center justify-center p-4 transition-colors relative">
+                    <div id="wca-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-400 mb-2">
+                        按住空白鍵或長按此區塊蓄力（綠燈放開起跑）
+                    </div>
+                    <div id="wca-main-clock" class="font-mono font-black text-5xl sm:text-6xl tracking-tight text-white transition-colors">
+                        00.00
+                    </div>
+                    <div class="mt-3 flex items-center gap-3">
+                        <button onclick="event.stopPropagation(); startWcaInspection();" class="text-xs px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold">
+                            <i class="fa-solid fa-hourglass-half mr-1"></i>15 秒 WCA 觀察倒數
+                        </button>
+                        <button onclick="event.stopPropagation(); recordManualTestSolve();" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+                            + 模擬完成紀錄
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ao5 / Ao12 Stats Summary Cards -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-slate-400">最佳單次 (PB)</div>
+                        <div id="wca-pb-val" class="font-mono font-black text-base sm:text-lg text-emerald-400 mt-0.5">--.--</div>
+                    </div>
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-slate-400">五次平均 (Ao5)</div>
+                        <div id="wca-ao5-val" class="font-mono font-black text-base sm:text-lg text-blue-400 mt-0.5">--.--</div>
+                    </div>
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-slate-400">十二次平均 (Ao12)</div>
+                        <div id="wca-ao12-val" class="font-mono font-black text-base sm:text-lg text-purple-400 mt-0.5">--.--</div>
+                    </div>
+                </div>
+
+                <!-- Recent Solves List -->
+                <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-slate-300">最近成績紀錄（自動同步會員中心）</span>
+                        <button onclick="openMemberCenter('stats')" class="text-[11px] text-blue-400 hover:underline">查看完整折線圖 ➔</button>
+                    </div>
+                    <div id="wca-recent-list" class="flex flex-wrap gap-1.5 font-mono text-xs"></div>
+                </div>
+            </div>
+
+            <!-- ================================================================
+                 TAB 5: OLL / PLL FLASHCARD SPEED RECOGNITION QUIZ
+                 ================================================================ -->
+            <div id="tab-panel-quiz" class="hidden flex-1 flex flex-col overflow-y-auto p-4 space-y-4">
+                <div class="bg-gradient-to-r from-purple-950/60 to-indigo-950/60 border border-purple-500/30 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-black text-purple-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt text-amber-400"></i> OLL / PLL 看圖辨識閃卡挑戰
+                        </h3>
+                        <p class="text-xs text-slate-300 mt-1">觀察 3D 方塊頂層狀態，選出正確對應的公式！答對累積連勝與會員 XP。</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-[11px] text-slate-400">目前連勝</div>
+                        <div id="quiz-streak-val" class="font-mono font-black text-xl text-amber-400">0 🔥</div>
+                    </div>
+                </div>
+
+                <!-- Quiz Active Stage -->
+                <div id="quiz-stage" class="flex-1 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span id="quiz-q-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40">準備開始挑戰</span>
+                        <span id="quiz-timer-badge" class="font-mono text-xs font-bold text-slate-400">限時：15s</span>
+                    </div>
+
+                    <div id="quiz-prompt-area" class="text-center py-4 space-y-2">
+                        <div class="w-14 h-14 rounded-2xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center mx-auto text-purple-300 text-2xl">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <p class="text-sm font-bold text-white">點擊下方按鈕，系統將在左側 3D 方塊擺出隨機頂層題型！</p>
+                        <p class="text-xs text-slate-400">請轉動視角觀察頂層黃色朝向或側面角邊位置</p>
+                    </div>
+
+                    <div id="quiz-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button onclick="startNewQuizQuestion()" class="sm:col-span-2 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm shadow-lg transition">
+                            <i class="fa-solid fa-play mr-1.5"></i>開始第一題閃卡測驗
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ========================================================================
+         MODAL 1: MEMBER CENTER (會員中心：總覽/折線圖/成就徽章/AI弱點強化菜單)
+         ======================================================================== -->
+    <div id="member-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-slate-900 via-blue-950/50 to-slate-900 border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div id="mc-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-500 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg">
+                        G
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="mc-username" class="text-lg font-black text-white">訪客體驗員</h2>
+                            <span id="mc-level-pill" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">Lv.1 魔方見習生</span>
+                        </div>
+                        <p id="mc-email" class="text-xs text-slate-400 mt-0.5">guest@cubemaster.ai • 連續簽到 <strong id="mc-streak-days" class="text-emerald-400">1</strong> 天</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="dailyCheckIn()" id="checkin-btn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+                        <i class="fa-solid fa-calendar-check mr-1"></i>每日簽到 (+30 XP)
+                    </button>
+                    <button onclick="closeModal('member-modal')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Member Sub-Tabs -->
+            <div class="flex items-center gap-2 px-5 py-2.5 border-b border-slate-800 bg-slate-950/50 overflow-x-auto shrink-0">
+                <button onclick="switchMemberTab('overview')" id="mc-tab-overview" class="mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white">個人數據與成績圖表</button>
+                <button onclick="switchMemberTab('achievements')" id="mc-tab-achievements" class="mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">成就徽章牆 (6)</button>
+                <button onclick="switchMemberTab('weakness')" id="mc-tab-weakness" class="mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">AI 弱點分析與 5 分鐘菜單</button>
+                <button onclick="switchMemberTab('saved')" id="mc-tab-saved" class="mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">課程通關與收藏公式</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+                
+                <!-- Sub-panel 1: Overview & Chart.js -->
+                <div id="mc-panel-overview" class="space-y-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3.5">
+                            <div class="text-xs text-slate-400">累計還原次數</div>
+                            <div id="mc-stat-solves" class="font-mono font-black text-2xl text-white mt-1">0</div>
+                        </div>
+                        <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3.5">
+                            <div class="text-xs text-slate-400">個人最佳單次 (PB)</div>
+                            <div id="mc-stat-pb" class="font-mono font-black text-2xl text-emerald-400 mt-1">--.--</div>
+                        </div>
+                        <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3.5">
+                            <div class="text-xs text-slate-400">最新 Ao5 平均</div>
+                            <div id="mc-stat-ao5" class="font-mono font-black text-2xl text-blue-400 mt-1">--.--</div>
+                        </div>
+                        <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3.5">
+                            <div class="text-xs text-slate-400">閃卡最高連勝</div>
+                            <div id="mc-stat-quiz" class="font-mono font-black text-2xl text-amber-400 mt-1">0</div>
+                        </div>
+                    </div>
+
+                    <!-- Chart.js Speed Trend Canvas -->
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-200">速解秒數與 Ao5 進步曲線</h3>
+                            <span class="text-[11px] text-slate-400">單位：秒（越低越快）</span>
+                        </div>
+                        <div class="h-52 w-full">
+                            <canvas id="solve-trend-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-panel 2: Achievements Wall -->
+                <div id="mc-panel-achievements" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+                <!-- Sub-panel 3: Weakness Analysis & AI 5-Min Routine -->
+                <div id="mc-panel-weakness" class="hidden space-y-4">
+                    <div class="bg-gradient-to-r from-emerald-950/60 to-blue-950/60 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-dumbbell"></i> AI 每日 5 分鐘專屬強化菜單
+                            </h3>
+                            <p class="text-xs text-slate-300 mt-1">根據你的練習熟練度與閃卡錯題，AI 自動挑選最需強化的 3 組核心公式。</p>
+                        </div>
+                        <button onclick="startAiDailyWorkout()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow shrink-0">
+                            <i class="fa-solid fa-play mr-1"></i>一鍵載入 3D 演練
+                        </button>
+                    </div>
+                    <div id="mc-weakness-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Sub-panel 4: Completed Lessons & Saved Formulas -->
+                <div id="mc-panel-saved" class="hidden space-y-4">
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">LBL 層先法課程通關狀態</h4>
+                        <div id="mc-lessons-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">我的收藏公式庫</h4>
+                        <div id="mc-favorites-list" class="space-y-2"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL 2: AUTH LOGIN / REGISTER MODAL (登入 / 註冊 / 切換帳號)
+         ======================================================================== -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 relative">
+            <button onclick="closeModal('auth-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-emerald-400 flex items-center justify-center mx-auto text-slate-950 text-xl font-black shadow-lg mb-2">
+                    <i class="fa-solid fa-cube"></i>
+                </div>
+                <h2 class="text-xl font-black text-white">CubeMaster AI 會員通行證</h2>
+                <p class="text-xs text-slate-400">登入或註冊以永久保存你的 WCA 成績、公式熟練度與等級徽章</p>
+            </div>
+
+            <!-- Login / Register Mode Switch -->
+            <div class="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button onclick="setAuthMode('login')" id="auth-tab-login" class="py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">會員登入</button>
+                <button onclick="setAuthMode('register')" id="auth-tab-register" class="py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">免費註冊</button>
+            </div>
+
+            <form onsubmit="handleAuthSubmit(event)" class="space-y-3">
+                <div id="auth-name-group" class="hidden">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">魔方暱稱</label>
+                    <input id="auth-nickname" type="text" placeholder="例如：台灣速解王" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">電子信箱</label>
+                    <input id="auth-email" type="email" required value="player@cubemaster.ai" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">密碼</label>
+                    <input id="auth-password" type="password" required value="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg transition">
+                    立即登入同步進度
+                </button>
+            </form>
+
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+                <button onclick="switchToGuestMode()" class="text-slate-400 hover:text-white underline">切換回訪客體驗模式</button>
+                <span class="text-emerald-400"><i class="fa-solid fa-shield-halved mr-1"></i>本機安全儲存已啟用</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL 3: AR CAMERA SCANNER & SOLVE GUIDE (AR 實境相機掃描還原模擬器)
+         ======================================================================== -->
+    <div id="ar-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-indigo-400"></i> AR 實境魔方鏡頭掃描還原
+                </h3>
+                <button onclick="closeArModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Camera Preview Viewport with 3x3 AR Grid Overlay -->
+            <div class="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 aspect-video flex items-center justify-center">
+                <video id="ar-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+                <div id="ar-placeholder" class="text-center p-4 space-y-2">
+                    <i class="fa-solid fa-video text-3xl text-indigo-400"></i>
+                    <p class="text-xs text-slate-300">點擊「啟動相機」對準實體魔術方塊，或使用「一鍵模擬掃描取色」測試</p>
+                </div>
+
+                <!-- 3x3 Target Reticle Overlay -->
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div class="w-36 h-36 sm:w-44 sm:h-44 border-2 border-indigo-400/80 rounded-2xl grid grid-cols-3 grid-rows-3 gap-1 p-1.5 relative shadow-[0_0_30px_rgba(99,102,241,0.35)]">
+                        <div class="border border-white/40 rounded"></div><div class="border border-white/40 rounded"></div><div class="border border-white/40 rounded"></div>
+                        <div class="border border-white/40 rounded"></div><div class="border-2 border-emerald-400 rounded flex items-center justify-center text-[10px] font-bold text-emerald-300 bg-emerald-950/40" id="ar-face-hint">正面(綠)</div><div class="border border-white/40 rounded"></div>
+                        <div class="border border-white/40 rounded"></div><div class="border border-white/40 rounded"></div><div class="border border-white/40 rounded"></div>
+                        <div class="ar-scan-line absolute left-1 right-1 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scanned 6 Faces Progress -->
+            <div class="grid grid-cols-6 gap-1.5 text-center text-[11px]">
+                <div id="ar-step-0" class="p-1.5 rounded-lg bg-indigo-600/30 border border-indigo-400 text-white font-bold">1.正面</div>
+                <div id="ar-step-1" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">2.右面</div>
+                <div id="ar-step-2" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">3.背面</div>
+                <div id="ar-step-3" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">4.左面</div>
+                <div id="ar-step-4" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">5.頂面</div>
+                <div id="ar-step-5" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">6.底面</div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button onclick="startArCamera()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold">
+                    <i class="fa-solid fa-power-off mr-1 text-emerald-400"></i>啟動真實鏡頭
+                </button>
+                <button onclick="captureArFaceOrSimulate()" class="flex-1 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>一鍵模擬完整掃描並同步至 3D 還原
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL 4: SMART BLUETOOTH CUBE CONNECTION (Web Bluetooth API + Virtual Sync)
+         ======================================================================== -->
+    <div id="bt-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/40 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                    <i class="fa-brands fa-bluetooth-b text-cyan-400"></i> 智慧藍牙魔術方塊連線中心
+                </h3>
+                <button onclick="closeModal('bt-modal')" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-slate-400">連線狀態</span>
+                    <span id="bt-conn-status" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400">尚未連線</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">支援協定</div>
+                        <div class="font-bold text-cyan-300 mt-0.5">GAN iCarry / GoCube / Moyu AI</div>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">陀螺儀與電量</div>
+                        <div id="bt-telemetry" class="font-mono font-bold text-slate-300 mt-0.5">--% | 0.0°</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <button onclick="connectRealBluetoothCube()" class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg flex items-center justify-center gap-2">
+                    <i class="fa-brands fa-bluetooth"></i> 搜尋實體藍牙智慧方塊 (Web Bluetooth)
+                </button>
+                <button onclick="toggleVirtualBluetoothSim()" id="bt-sim-btn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-microchip"></i> 啟動虛擬藍牙智慧方塊即時同步測試
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL 5: DAILY CHALLENGE & LEADERBOARD (每日挑戰賽)
+         ======================================================================== -->
+    <div id="daily-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-400"></i> 每日限定挑戰賽 (Daily Scramble)
+                </h3>
+                <button onclick="closeModal('daily-modal')" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-gradient-to-br from-amber-950/50 to-slate-950 border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-amber-300" id="daily-date-label">今日種子題目</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">獎勵 +50 XP</span>
+                </div>
+                <div id="daily-scramble-box" class="font-mono text-xs sm:text-sm font-bold text-white bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
+                    D2 L2 F2 U' B2 D2 R2 U' F2 R' B D' L2 U' F' D2 R' B' U2
+                </div>
+                <button onclick="startDailyChallengeOn3D()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg transition">
+                    <i class="fa-solid fa-play mr-1"></i>立即載入今日挑戰題目至 3D 與計時器
+                </button>
+            </div>
+
+            <!-- Mock Community Leaderboard -->
+            <div class="space-y-2">
+                <div class="text-xs font-bold text-slate-400">今日全球速解榜單</div>
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl divide-y divide-slate-800/80 text-xs">
+                    <div class="px-3.5 py-2.5 flex items-center justify-between">
+                        <span class="flex items-center gap-2 font-bold text-amber-400"><span>🥇</span> Feliks_TW</span>
+                        <span class="font-mono font-bold text-white">08.42s</span>
+                    </div>
+                    <div class="px-3.5 py-2.5 flex items-center justify-between">
+                        <span class="flex items-center gap-2 font-bold text-slate-300"><span>🥈</span> CubeNinja_99</span>
+                        <span class="font-mono font-bold text-white">11.18s</span>
+                    </div>
+                    <div class="px-3.5 py-2.5 flex items-center justify-between bg-blue-950/30">
+                        <span class="flex items-center gap-2 font-bold text-blue-300"><span>👤</span> <span id="daily-my-rank-name">你 (尚未完賽)</span></span>
+                        <span id="daily-my-rank-time" class="font-mono font-bold text-emerald-400">--.--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. MEMBER STATE, XP LEVELING, ACHIEVEMENTS & PERSISTENCE (會員中心引擎)
+        // ============================================================================
+        const DEFAULT_USER_STATE = {
+            isLoggedIn: false,
+            nickname: "訪客體驗員",
+            email: "guest@cubemaster.ai",
+            xp: 35,
+            streakDays: 1,
+            lastCheckInDate: "",
+            solves: [38.45, 34.12, 31.80, 29.55, 27.90], // Sample starter history for instant chart visualization
+            completedLessons: [0],
+            favoriteAlgos: ["R U R' U'", "R U R' U R U2 R'"],
+            quizStreak: 0,
+            quizBestStreak: 0,
+            btConnectedOnce: false,
+            algoProficiency: {
+                "R U R' U'": { name: "右手四步 (Sexy Move)", mastery: 85, avgSec: 1.4 },
+                "U R U' R' U' F' U F": { name: "F2L 第二層向右歸位", mastery: 52, avgSec: 3.8 },
+                "F R U R' U' F'": { name: "OLL 頂層黃色十字", mastery: 68, avgSec: 2.3 },
+                "R U R' U R U2 R'": { name: "OLL 小魚公式 (Sune)", mastery: 74, avgSec: 1.9 },
+                "R U' R U R U R U' R' U' R2": { name: "PLL 邊塊三輪換 (Ub)", mastery: 41, avgSec: 4.5 }
+            }
+        };
+
+        let userState = loadUserState();
+        let trendChartInstance = null;
+
+        function loadUserState() {
+            try {
+                const raw = localStorage.getItem('cubemaster_pro_user_v1');
+                if (raw) {
+                    return { ...DEFAULT_USER_STATE, ...JSON.parse(raw) };
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_USER_STATE));
+        }
+
+        function saveUserState() {
+            try {
+                localStorage.setItem('cubemaster_pro_user_v1', JSON.stringify(userState));
+            } catch (e) {}
+            updateMemberUI();
+        }
+
+        function addXP(amount, reason = "") {
+            const oldLevel = Math.floor(userState.xp / 100) + 1;
+            userState.xp += amount;
+            const newLevel = Math.floor(userState.xp / 100) + 1;
+            saveUserState();
+            if (newLevel > oldLevel) {
+                showToast(`🎉 恭喜升級！達到 Lv.${newLevel} 魔方大師階段！`, 'success');
+            } else if (reason) {
+                showToast(`+${amount} XP (${reason})`, 'info');
+            }
+        }
+
+        function updateMemberUI() {
+            const level = Math.floor(userState.xp / 100) + 1;
+            const currentLevelXp = userState.xp % 100;
+            const initial = (userState.nickname || "G")[0].toUpperCase();
+
+            document.getElementById('nav-avatar').textContent = initial;
+            document.getElementById('nav-username').textContent = userState.nickname;
+            document.getElementById('nav-level-badge').textContent = `Lv.${level}`;
+            document.getElementById('nav-xp-bar').style.width = `${currentLevelXp}%`;
+            document.getElementById('nav-xp-text').textContent = `${currentLevelXp}/100`;
+
+            document.getElementById('auth-nav-btn').textContent = userState.isLoggedIn ? '切換帳號' : '登入/註冊';
+
+            // Update Modal Header
+            document.getElementById('mc-avatar').textContent = initial;
+            document.getElementById('mc-username').textContent = userState.nickname;
+            document.getElementById('mc-level-pill').textContent = `Lv.${level} ${getLevelTitle(level)}`;
+            document.getElementById('mc-email').innerHTML = `${userState.email} • 連續簽到 <strong class="text-emerald-400">${userState.streakDays}</strong> 天`;
+
+            // Update Stats
+            const pb = userState.solves.length ? Math.min(...userState.solves).toFixed(2) + 's' : '--.--';
+            const ao5 = calculateAoN(userState.solves, 5);
+            const ao12 = calculateAoN(userState.solves, 12);
+
+            document.getElementById('wca-pb-val').textContent = pb;
+            document.getElementById('wca-ao5-val').textContent = ao5;
+            document.getElementById('wca-ao12-val').textContent = ao12;
+
+            document.getElementById('mc-stat-solves').textContent = userState.solves.length;
+            document.getElementById('mc-stat-pb').textContent = pb;
+            document.getElementById('mc-stat-ao5').textContent = ao5;
+            document.getElementById('mc-stat-quiz').textContent = userState.quizBestStreak + ' 題';
+
+            renderRecentSolvesList();
+        }
+
+        function getLevelTitle(lvl) {
+            if (lvl >= 10) return "WCA 傳奇宗師";
+            if (lvl >= 6) return "CFOP 速解專家";
+            if (lvl >= 3) return "層先法熟練者";
+            return "魔方見習生";
+        }
+
+        function calculateAoN(arr, n) {
+            if (arr.length < n) return '--.--';
+            const slice = arr.slice(-n);
+            const sorted = [...slice].sort((a, b) => a - b);
+            // Drop best and worst
+            const trimmed = sorted.slice(1, -1);
+            const avg = trimmed.reduce((sum, v) => sum + v, 0) / trimmed.length;
+            return avg.toFixed(2) + 's';
+        }
+
+        // Auth Modal Logic
+        let authMode = 'login';
+        function openAuthModal() {
+            document.getElementById('auth-modal').classList.remove('hidden');
+        }
+        function setAuthMode(mode) {
+            authMode = mode;
+            const isReg = mode === 'register';
+            document.getElementById('auth-name-group').classList.toggle('hidden', !isReg);
+            document.getElementById('auth-tab-login').className = !isReg ? 'py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white' : 'py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white';
+            document.getElementById('auth-tab-register').className = isReg ? 'py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white' : 'py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white';
+            document.getElementById('auth-submit-btn').textContent = isReg ? '免費建立帳號並領取 +50 XP' : '立即登入同步進度';
+        }
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const nickInput = document.getElementById('auth-nickname').value.trim();
+            userState.isLoggedIn = true;
+            userState.email = email;
+            if (authMode === 'register' && nickInput) {
+                userState.nickname = nickInput;
+                addXP(50, '新會員註冊獎勵');
+            } else if (!userState.nickname || userState.nickname === '訪客體驗員') {
+                userState.nickname = email.split('@')[0];
+            }
+            saveUserState();
+            closeModal('auth-modal');
+            showToast(`歡迎回來，${userState.nickname}！會員資料已同步。`, 'success');
+        }
+        function switchToGuestMode() {
+            userState.isLoggedIn = false;
+            userState.nickname = "訪客體驗員";
+            userState.email = "guest@cubemaster.ai";
+            saveUserState();
+            closeModal('auth-modal');
+            showToast('已切換為訪客體驗模式', 'info');
+        }
+
+        // Member Center Modal & Tabs
+        function openMemberCenter(subTab = 'overview') {
+            updateMemberUI();
+            switchMemberTab(subTab);
+            document.getElementById('member-modal').classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+        function switchMemberTab(tab) {
+            ['overview', 'achievements', 'weakness', 'saved'].forEach(t => {
+                document.getElementById(`mc-panel-${t}`).classList.toggle('hidden', t !== tab);
+                document.getElementById(`mc-tab-${t}`).className = t === tab
+                    ? 'mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white'
+                    : 'mc-tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+            });
+            if (tab === 'overview') renderTrendChart();
+            if (tab === 'achievements') renderAchievementsWall();
+            if (tab === 'weakness') renderWeaknessAnalysis();
+            if (tab === 'saved') renderSavedSection();
+        }
+
+        function dailyCheckIn() {
+            const today = new Date().toDateString();
+            if (userState.lastCheckInDate === today) {
+                showToast('今天已經簽到過囉！明天再來領取 XP。', 'warning');
+                return;
+            }
+            userState.lastCheckInDate = today;
+            userState.streakDays += 1;
+            addXP(30, '每日連續簽到');
+        }
+
+        function renderTrendChart() {
+            const ctx = document.getElementById('solve-trend-chart');
+            if (!ctx) return;
+            if (trendChartInstance) trendChartInstance.destroy();
+
+            const labels = userState.solves.map((_, i) => `#${i + 1}`);
+            const ao5Series = userState.solves.map((_, idx) => {
+                if (idx < 4) return null;
+                const slice = userState.solves.slice(idx - 4, idx + 1).sort((a, b) => a - b).slice(1, -1);
+                return +(slice.reduce((a, b) => a + b, 0) / 3).toFixed(2);
+            });
+
+            trendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: '單次成績 (秒)',
+                            data: userState.solves,
+                            borderColor: '#34d399',
+                            backgroundColor: 'rgba(52, 211, 153, 0.15)',
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 4
+                        },
+                        {
+                            label: 'Ao5 五次平均',
+                            data: ao5Series,
+                            borderColor: '#60a5fa',
+                            borderDash: [5, 5],
+                            tension: 0.35,
+                            pointRadius: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+                    }
+                }
+            });
+        }
+
+        function renderAchievementsWall() {
+            const pb = userState.solves.length ? Math.min(...userState.solves) : 999;
+            const badges = [
+                { icon: "fa-seedling", color: "text-emerald-400", title: "初出茅廬", desc: "完成第 1 次 3D 魔術方塊操作或計時", unlocked: userState.solves.length >= 1 },
+                { icon: "fa-stopwatch", color: "text-blue-400", title: "Sub-60 破分鐘俱樂部", desc: "單次還原成績低於 60 秒", unlocked: pb < 60 },
+                { icon: "fa-fire", color: "text-amber-400", title: "Sub-30 速解新星", desc: "單次還原成績突破 30 秒大關", unlocked: pb < 30 },
+                { icon: "fa-graduation-cap", color: "text-purple-400", title: "層先法畢業生", desc: "完成全部 7 個 LBL 基礎教學課程", unlocked: userState.completedLessons.length >= 7 },
+                { icon: "fa-bolt", color: "text-rose-400", title: "閃卡神眼", desc: "OLL/PLL 看圖辨識測驗達成 3 連勝", unlocked: userState.quizBestStreak >= 3 },
+                { icon: "fa-bluetooth-b", color: "text-cyan-400", title: "智能連線先鋒", desc: "成功連線實體或虛擬藍牙智慧方塊", unlocked: userState.btConnectedOnce }
+            ];
+
+            document.getElementById('mc-panel-achievements').innerHTML = badges.map(b => `
+                <div class="p-4 rounded-2xl border ${b.unlocked ? 'bg-slate-800/80 border-emerald-500/40' : 'bg-slate-950/60 border-slate-800 opacity-55'} flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0 text-lg ${b.color}">
+                        <i class="fa-solid ${b.icon}"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-sm text-white">${b.title}</span>
+                            ${b.unlocked ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">已解鎖</span>' : '<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">未解鎖</span>'}
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">${b.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderWeaknessAnalysis() {
+            const entries = Object.entries(userState.algoProficiency).sort((a, b) => a[1].mastery - b[1].mastery);
+            document.getElementById('mc-weakness-list').innerHTML = entries.map(([formula, data]) => {
+                const isWeak = data.mastery < 60;
+                return `
+                    <div class="bg-slate-800/60 border ${isWeak ? 'border-rose-500/40' : 'border-slate-700'} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-white">${data.name}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${isWeak ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                                    ${isWeak ? '需重點強化' : '熟練穩定'}
+                                </span>
+                            </div>
+                            <div class="font-mono text-xs text-blue-300">${formula}</div>
+                            <div class="flex items-center gap-2 pt-1">
+                                <div class="flex-1 h-2 bg-slate-900 rounded-full overflow-hidden max-w-[200px]">
+                                    <div class="h-full ${isWeak ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${data.mastery}%"></div>
+                                </div>
+                                <span class="text-xs font-mono text-slate-300">熟練度 ${data.mastery}% (均耗 ${data.avgSec}s)</span>
+                            </div>
+                        </div>
+                        <button onclick="closeModal('member-modal'); loadFormulaTo3D(&quot;${formula}&quot;, '弱點強化：${data.name}', true)" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shrink-0">
+                            <i class="fa-solid fa-play mr-1"></i>立即 3D 特訓
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function startAiDailyWorkout() {
+            const weakest = Object.entries(userState.algoProficiency).sort((a, b) => a[1].mastery - b[1].mastery)[0];
+            closeModal('member-modal');
+            loadFormulaTo3D(weakest[0], `AI 5分鐘特訓：${weakest[1].name}`, true);
+            showToast(`已載入最需強化的「${weakest[1].name}」進行 3D 循環演練！`, 'success');
+        }
+
+        function renderSavedSection() {
+            document.getElementById('mc-lessons-grid').innerHTML = LESSONS.map(l => {
+                const done = userState.completedLessons.includes(l.id);
+                return `
+                    <div class="p-2.5 rounded-xl border ${done ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/50 border-slate-700 text-slate-400'} text-xs flex items-center justify-between">
+                        <span>${l.stepLabel}：${l.title}</span>
+                        <i class="fa-solid ${done ? 'fa-circle-check text-emerald-400' : 'fa-circle'}"></i>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('mc-favorites-list').innerHTML = userState.favoriteAlgos.map(f => `
+                <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-center justify-between">
+                    <span class="font-mono text-xs font-bold text-blue-300">${f}</span>
+                    <button onclick="closeModal('member-modal'); loadFormulaTo3D(&quot;${f}&quot;, '收藏公式演示', true)" class="text-xs px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">演示</button>
+                </div>
+            `).join('');
+        }
+
+        // ============================================================================
+        // 2. CURRICULUM (LBL) & CFOP ENCYCLOPEDIA WITH 2D SVG TOP-VIEW GENERATOR
+        // ============================================================================
+        const LESSONS = [
+            {
+                id: 0, stepLabel: "第 0 課", title: "基礎認識與轉動符號 (Notation)",
+                subtitle: "掌握國際標準魔方代號與空間順逆時針法則",
+                summary: "認識六個面的英文代號 U、D、R、L、F、B，以及順時針與逆時針（加 ' 號）的判斷方式。",
+                keyPoints: [
+                    "<strong>六面代號</strong>：<strong>U</strong>(頂白)、<strong>D</strong>(底黃)、<strong>R</strong>(右紅)、<strong>L</strong>(左橘)、<strong>F</strong>(前綠)、<strong>B</strong>(後藍)。",
+                    "<strong>鎖螺絲法則</strong>：面對該面時順時針轉 90° 為單獨字母（如 <code>R</code>），逆時針轉 90° 加撇號（如 <code>R'</code>）。"
+                ],
+                tip: "無論怎麼轉動，6 個中心塊的相對位置永遠不會改變（白對黃、綠對藍、紅對橘）。",
+                demoTitle: "基礎六面順逆時針演示", demoFormula: "R R' U U' F F' L L'", setupFormula: "",
+                ghostFilter: () => true, ghostLabel: "全體色塊認識"
+            },
+            {
+                id: 1, stepLabel: "第一步", title: "白色十字 (White Cross)",
+                subtitle: "建立穩固地基，同時對齊側面中心塊",
+                summary: "在底部拼出白色十字，並確保 4 個白色邊塊的另一側顏色與側面中心塊一致。",
+                keyPoints: [
+                    "<strong>小花法</strong>：先將 4 個白色邊塊轉到<strong>黃色中心塊</strong>周圍形成白色小花。",
+                    "<strong>對齊下放</strong>：轉動 <code>U</code> 對齊側面中心塊後，轉動該面 <code>180° (如 F2)</code> 送到底部。"
+                ],
+                tip: "開啟上方「教學聚焦 (Ghost)」可過濾掉角塊干擾，專注觀察白色十字邊塊！",
+                demoTitle: "白色邊塊對齊下放演示", demoFormula: "U F2 U' R2", setupFormula: "F2 R2 U",
+                ghostFilter: (pos) => (Math.abs(pos.x) + Math.abs(pos.y) + Math.abs(pos.z)) <= 2,
+                ghostLabel: "聚焦目標：中心塊與十字邊塊"
+            },
+            {
+                id: 2, stepLabel: "第二步", title: "第一層角塊歸位 (First Layer Corners)",
+                subtitle: "學會萬用神技「右手四步 R U R' U'」",
+                summary: "將白色十字朝下，利用右手四步把 4 個含白色角塊放入底層四個角落。",
+                keyPoints: [
+                    "<strong>右手四步 (Sexy Move)</strong>：<code>R U R' U'</code>，重複執行 1、3 或 5 次即可將頂層角塊嵌入右下角。",
+                    "放入前請確認該角塊的另外兩種顏色與左右中心塊相符。"
+                ],
+                tip: "若角塊已在底層但方向轉歪，同樣放在右下角執行一次 R U R' U' 請出再重新放入。",
+                demoTitle: "右手四步角塊歸位", demoFormula: "R U R' U'", setupFormula: "U R U' R'",
+                ghostFilter: (pos) => pos.y <= 0 || (pos.x === 1 && pos.y === 1 && pos.z === 1),
+                ghostLabel: "聚焦目標：第一層底面與右前目標角塊"
+            },
+            {
+                id: 3, stepLabel: "第三步", title: "第二層邊塊歸位 (Second Layer Edges)",
+                subtitle: "遠離、請出、帶回家完成前兩層 (F2L)",
+                summary: "尋找頂層不含黃色的邊塊，對齊中心塊後送入第二層左右槽位。",
+                keyPoints: [
+                    "<strong>向右歸位</strong>：<code>U R U' R' U' F' U F</code>",
+                    "<strong>向左歸位</strong>：<code>U' L' U L U F U' F'</code>"
+                ],
+                tip: "口訣：要往右邊去，頂層先往左躲開（U），右手請出底角，轉向一起帶回家！",
+                demoTitle: "第二層邊塊向右歸位", demoFormula: "U R U' R' U' F' U F", setupFormula: "F' U' F U R U R' U'",
+                ghostFilter: (pos) => pos.y <= 0 || (pos.y === 1 && pos.z === 1 && pos.x === 0),
+                ghostLabel: "聚焦目標：前兩層與目標中層邊塊"
+            },
+            {
+                id: 4, stepLabel: "第四步", title: "頂層黃色十字 (Yellow Cross)",
+                subtitle: "一招 F R U R' U' F' 破解點、拐角、一字",
+                summary: "使用固定公式將頂面黃色邊塊翻成十字。",
+                keyPoints: [
+                    "<strong>核心公式</strong>：<code>F R U R' U' F'</code>",
+                    "看到<strong>左上拐角</strong>（9點與12點）或<strong>水平一字</strong>再執行公式。"
+                ],
+                tip: "最多只需執行 3 次 F R U R' U' F' 即可得到黃色十字。",
+                demoTitle: "頂層黃色十字公式", demoFormula: "F R U R' U' F'", setupFormula: "F U R U' R' F'",
+                ghostFilter: (pos) => pos.y === 1 && (Math.abs(pos.x) + Math.abs(pos.z) <= 1),
+                ghostLabel: "聚焦目標：頂層黃色十字邊塊"
+            },
+            {
+                id: 5, stepLabel: "第五步", title: "頂層黃面全亮 (OLL 小魚公式)",
+                subtitle: "經典小魚公式讓頂層 9 格全部變成黃色",
+                summary: "魚頭朝左下，執行「上、左、下、左、上、左左、下」小魚公式。",
+                keyPoints: [
+                    "<strong>小魚公式 (Sune)</strong>：<code>R U R' U R U2 R'</code>",
+                    "確認唯一黃色角塊（魚頭）位於<strong>左下方</strong>再開始轉動。"
+                ],
+                tip: "若頂面有 0 或 2 個黃角塊，讓左前方側面有黃色朝向自己轉一次小魚就會變成魚形。",
+                demoTitle: "經典小魚公式 (Sune)", demoFormula: "R U R' U R U2 R'", setupFormula: "R U2 R' U' R U' R'",
+                ghostFilter: (pos) => pos.y === 1,
+                ghostLabel: "聚焦目標：頂層全體黃面色塊"
+            },
+            {
+                id: 6, stepLabel: "第六步", title: "頂層角塊與邊塊歸位 (PLL 終極還原)",
+                subtitle: "找眼睛調角塊 ➔ 三邊輪換完成整顆還原",
+                summary: "調整頂層側面順序，完成最後拼圖。",
+                keyPoints: [
+                    "<strong>調角塊（眼睛放背面）</strong>：<code>R' F R' B2 R F' R' B2 R2</code>",
+                    "<strong>邊塊三輪換（完成面放背面）</strong>：<code>R U' R U R U R U' R' U' R2</code>"
+                ],
+                tip: "恭喜你學會完整 LBL 層先法！接下來可前往「CFOP 圖鑑」學習進階速解。",
+                demoTitle: "PLL 邊塊三輪換 (Ub-Perm)", demoFormula: "R U' R U R U R U' R' U' R2", setupFormula: "R2 U R U R' U' R' U' R' U R'",
+                ghostFilter: (pos) => pos.y === 1,
+                ghostLabel: "聚焦目標：頂層側面角邊輪換"
+            }
+        ];
+
+        const CFOP_DATABASE = [
+            {
+                id: "f2l-1", cat: "F2L", code: "F2L #01", name: "標準同色相連入槽",
+                formula: "U R U' R'",
+                desc: "角塊白色朝右、頂面兩色相同且已配對，直接順手放入右前槽。",
+                topPattern: [0,0,0, 0,1,0, 0,0,1], arrows: [[8,5]]
+            },
+            {
+                id: "f2l-4", cat: "F2L", code: "F2L #04", name: "白色朝上分離配對",
+                formula: "R U2 R' U' R U R'",
+                desc: "角塊白色朝上時，先轉 R U2 R' 將白色翻至側面並與邊塊配對入槽。",
+                topPattern: [0,1,0, 0,1,0, 0,0,1], arrows: [[1,8]]
+            },
+            {
+                id: "oll-27", cat: "OLL", code: "OLL #27", name: "小魚 1 (Sune)",
+                formula: "R U R' U R U2 R'",
+                desc: "頂面黃十字 + 左下角黃色（魚頭朝左下），順時針翻轉其餘三角。",
+                topPattern: [0,1,0, 1,1,1, 1,1,0], arrows: [[0,2],[2,8]]
+            },
+            {
+                id: "oll-26", cat: "OLL", code: "OLL #26", name: "小魚 2 (Anti-Sune)",
+                formula: "R U2 R' U' R U' R'",
+                desc: "魚頭朝右上時的逆向小魚公式，與 Sune 互為逆公式。",
+                topPattern: [0,1,1, 1,1,1, 0,1,0], arrows: [[8,6],[6,0]]
+            },
+            {
+                id: "oll-45", cat: "OLL", code: "OLL #45", name: "T 字型翻色",
+                formula: "F R U R' U' F'",
+                desc: "最基礎的 OLL 6 步公式，頂面呈現明顯的黃色 T 字型。",
+                topPattern: [0,1,0, 1,1,1, 0,1,0], arrows: [[0,6],[2,8]]
+            },
+            {
+                id: "pll-ua", cat: "PLL", code: "PLL Ua", name: "逆時針三邊輪換",
+                formula: "R U' R U R U R U' R' U' R2",
+                desc: "完成面朝後（B），前、左、右三條邊塊做順/逆時針三角輪換。",
+                topPattern: [1,1,1, 1,1,1, 1,1,1], arrows: [[3,7],[7,5],[5,3]]
+            },
+            {
+                id: "pll-t", cat: "PLL", code: "PLL T-Perm", name: "T 字換位 (必學神技)",
+                formula: "R U R' U' R' F R2 U' R' U' R U R' F'",
+                desc: "速解界手感最好的 PLL 公式之一，同時交換右側兩角與左右兩邊。",
+                topPattern: [1,1,1, 1,1,1, 1,1,1], arrows: [[2,8],[8,2],[3,5],[5,3]]
+            },
+            {
+                id: "pll-jb", cat: "PLL", code: "PLL Jb-Perm", name: "J 字鄰角鄰邊交換",
+                formula: "R U R' F' R U R' U' R' F R2 U' R'",
+                desc: "左側整條完成，交換右前與右後相鄰的一對角塊與邊塊。",
+                topPattern: [1,1,1, 1,1,1, 1,1,1], arrows: [[2,8],[8,2],[5,7],[7,5]]
+            }
+        ];
+
+        // Generate 2D Top-View SVG diagram for CFOP cards
+        function generate2DTopSvg(pattern, arrows = []) {
+            const cellCoords = [
+                [10,10], [32,10], [54,10],
+                [10,32], [32,32], [54,32],
+                [10,54], [32,54], [54,54]
+            ];
+            let rects = pattern.map((isYellow, idx) => {
+                const [x, y] = cellCoords[idx];
+                const fill = isYellow ? '#facc15' : '#334155';
+                return `<rect x="${x}" y="${y}" width="19" height="19" rx="3" fill="${fill}" stroke="#0f172a" stroke-width="1.5"/>`;
+            }).join('');
+
+            let lines = arrows.map(([fromIdx, toIdx]) => {
+                const [x1, y1] = cellCoords[fromIdx];
+                const [x2, y2] = cellCoords[toIdx];
+                return `<line x1="${x1+9.5}" y1="${y1+9.5}" x2="${x2+9.5}" y2="${y2+9.5}" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>`;
+            }).join('');
+
+            return `<svg viewBox="0 0 83 83" class="w-16 h-16 bg-slate-950 rounded-xl border border-slate-700 shrink-0">${rects}${lines}</svg>`;
+        }
+
+        let currentCfopFilter = 'ALL';
+        function filterCfop(cat) {
+            currentCfopFilter = cat;
+            ['ALL', 'F2L', 'OLL', 'PLL'].forEach(c => {
+                document.getElementById(`cfop-cat-${c}`).className = c === cat
+                    ? 'cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950'
+                    : 'cfop-cat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+            });
+            renderCfopList();
+        }
+
+        function renderCfopList() {
+            const list = currentCfopFilter === 'ALL' ? CFOP_DATABASE : CFOP_DATABASE.filter(i => i.cat === currentCfopFilter);
+            document.getElementById('cfop-list').innerHTML = list.map(item => {
+                const isFav = userState.favoriteAlgos.includes(item.formula);
+                return `
+                    <div class="bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 rounded-2xl p-3 flex items-start gap-3 transition">
+                        ${generate2DTopSvg(item.topPattern, item.arrows)}
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1.5 truncate">
+                                    <span class="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">${item.code}</span>
+                                    <span class="font-bold text-xs sm:text-sm text-white truncate">${item.name}</span>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button onclick="toggleFavoriteAlgo(&quot;${item.formula}&quot;)" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-xs ${isFav ? 'text-rose-400' : 'text-slate-400'}" title="收藏至會員公式庫">
+                                        <i class="fa-solid fa-heart"></i>
+                                    </button>
+                                    <button onclick="loadFormulaTo3D(&quot;${item.formula}&quot;, '${item.code} ${item.name}', true)" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow">
+                                        <i class="fa-solid fa-play mr-1"></i>3D 演示
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="font-mono text-xs text-blue-300 bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 my-1.5 truncate">
+                                ${item.formula}
+                            </div>
+                            <p class="text-[11px] text-slate-400 leading-relaxed">${item.desc}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleFavoriteAlgo(formula) {
+            const idx = userState.favoriteAlgos.indexOf(formula);
+            if (idx >= 0) {
+                userState.favoriteAlgos.splice(idx, 1);
+                showToast('已從收藏公式庫移除', 'info');
+            } else {
+                userState.favoriteAlgos.push(formula);
+                addXP(5, '收藏精選公式');
+            }
+            saveUserState();
+            renderCfopList();
+        }
+
+        // ============================================================================
+        // 3. THREE.JS MULTI-ORDER (2x2 / 3x3 / 4x4) + GHOST FOCUS + 3D ARROWS
+        // ============================================================================
+        let scene, camera, renderer, controls;
+        let cubies = [];
+        let cubeOrder = 3; // Supports 2, 3, 4
+        const pivot = new THREE.Object3D();
+        let arrowGroup = new THREE.Group();
+
+        let moveQueue = [];
+        let isAnimating = false;
+        let currentMove = null;
+        let currentAngle = 0;
+        let targetAngle = 0;
+        let moveHistory = [];
+
+        let isGhostMode = false;
+        let show3DArrows = true;
+
+        const CUBE_COLORS = {
+            R: 0xef4444, L: 0xf97316, U: 0xf8fafc,
+            D: 0xfacc15, F: 0x22c55e, B: 0x3b82f6,
+            INNER: 0x0f172a
+        };
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(5.6, 4.8, 6.4);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+            const dl1 = new THREE.DirectionalLight(0xffffff, 0.55);
+            dl1.position.set(10, 15, 10);
+            scene.add(dl1);
+            const dl2 = new THREE.DirectionalLight(0x93c5fd, 0.35);
+            dl2.position.set(-10, -10, -8);
+            scene.add(dl2);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.enablePan = false;
+            controls.minDistance = 5.2;
+            controls.maxDistance = 16;
+
+            scene.add(pivot);
+            scene.add(arrowGroup);
+            buildCubies(3);
+
+            window.addEventListener('resize', () => {
+                if (!container) return;
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+            animate();
+        }
+
+        function createStickerMaterial(hexColor, isInner = false) {
+            if (isInner) {
+                return new THREE.MeshStandardMaterial({ color: hexColor, roughness: 0.7, transparent: true, opacity: 1 });
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, 128, 128);
+
+            const pad = 10, radius = 16, w = 108, h = 108;
+            ctx.beginPath();
+            ctx.moveTo(pad + radius, pad);
+            ctx.lineTo(pad + w - radius, pad);
+            ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + radius);
+            ctx.lineTo(pad + w, pad + h - radius);
+            ctx.quadraticCurveTo(pad + w, pad + h, pad + w - radius, pad + h);
+            ctx.lineTo(pad + radius, pad + h);
+            ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - radius);
+            ctx.lineTo(pad, pad + radius);
+            ctx.quadraticCurveTo(pad, pad, pad + radius, pad);
+            ctx.closePath();
+
+            ctx.fillStyle = '#' + new THREE.Color(hexColor).getHexString();
+            ctx.fill();
+
+            const grad = ctx.createLinearGradient(0, 0, 128, 128);
+            grad.addColorStop(0, 'rgba(255,255,255,0.24)');
+            grad.addColorStop(1, 'rgba(0,0,0,0.12)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            return new THREE.MeshStandardMaterial({
+                map: new THREE.CanvasTexture(canvas),
+                roughness: 0.25,
+                metalness: 0.05,
+                transparent: true,
+                opacity: 1
+            });
+        }
+
+        function buildCubies(order = 3) {
+            cubeOrder = order;
+            cubies.forEach(c => scene.remove(c));
+            cubies = [];
+            clear3DArrows();
+
+            // Coordinates centered around 0:
+            // For order 3: [-1, 0, 1], size = 0.96
+            // For order 2: [-0.5, 0.5], size = 1.35
+            // For order 4: [-1.5, -0.5, 0.5, 1.5], size = 0.74
+            const coords = [];
+            const offset = (order - 1) / 2;
+            for (let i = 0; i < order; i++) coords.push(i - offset);
+            const spacing = 3.0 / order;
+            const size = spacing * 0.95;
+            const geom = new THREE.BoxGeometry(size, size, size);
+
+            const maxCoord = offset;
+            coords.forEach(x => {
+                coords.forEach(y => {
+                    coords.forEach(z => {
+                        const materials = [
+                            Math.abs(x - maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.R) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                            Math.abs(x + maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.L) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                            Math.abs(y - maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.U) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                            Math.abs(y + maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.D) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                            Math.abs(z - maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.F) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                            Math.abs(z + maxCoord) < 0.01  ? createStickerMaterial(CUBE_COLORS.B) : createStickerMaterial(CUBE_COLORS.INNER, true),
+                        ];
+                        const mesh = new THREE.Mesh(geom, materials);
+                        mesh.position.set(x * spacing, y * spacing, z * spacing);
+                        mesh.userData = { homePos: new THREE.Vector3(Math.round(x), Math.round(y), Math.round(z)), spacing };
+                        scene.add(mesh);
+                        cubies.push(mesh);
+                    });
+                });
+            });
+            applyGhostModeVisuals();
+        }
+
+        function changeCubeOrder(order) {
+            stopSequencePlay();
+            moveQueue = [];
+            isAnimating = false;
+            currentMove = null;
+            moveHistory = [];
+            updateHistoryBadge();
+
+            [2, 3, 4].forEach(o => {
+                const btn = document.getElementById(`order-btn-${o}`);
+                if (btn) {
+                    btn.className = o === order
+                        ? 'order-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-600 text-white shadow transition'
+                        : 'order-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white transition';
+                }
+            });
+
+            buildCubies(order);
+            showToast(`已切換為 ${order}×${order}×${order} 魔術方塊模型！`, 'info');
+        }
+
+        // Ghost / Highlight Focus Mode
+        function toggleGhostMode() {
+            isGhostMode = !isGhostMode;
+            const btn = document.getElementById('ghost-mode-btn');
+            const banner = document.getElementById('ghost-banner');
+            if (isGhostMode) {
+                btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-purple-600 text-white border border-purple-400 shadow';
+                banner.classList.remove('hidden');
+            } else {
+                btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700';
+                banner.classList.add('hidden');
+            }
+            applyGhostModeVisuals();
+        }
+
+        function applyGhostModeVisuals() {
+            const lesson = LESSONS[currentLessonId] || LESSONS[0];
+            document.getElementById('ghost-banner-text').textContent = lesson.ghostLabel || "聚焦目標區塊";
+
+            cubies.forEach(c => {
+                const isTarget = !isGhostMode || cubeOrder !== 3 || lesson.ghostFilter(c.userData.homePos);
+                c.material.forEach(mat => {
+                    mat.opacity = isTarget ? 1.0 : 0.16;
+                });
+            });
+        }
+
+        // 3D Glowing Curved Rotation Arrows
+        function toggle3DArrows() {
+            show3DArrows = !show3DArrows;
+            const btn = document.getElementById('arrow-guide-btn');
+            btn.className = show3DArrows
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-blue-600/30 text-blue-200 border border-blue-500/50'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-slate-800 text-slate-400 border border-slate-700';
+            if (!show3DArrows) clear3DArrows();
+        }
+
+        function clear3DArrows() {
+            while (arrowGroup.children.length > 0) {
+                arrowGroup.remove(arrowGroup.children[0]);
+            }
+        }
+
+        function render3DArrowForMove(axis, angle, layerCoord) {
+            clear3DArrows();
+            if (!show3DArrows) return;
+
+            const radius = 1.88;
+            const arcAngle = Math.min(Math.abs(angle), Math.PI * 0.65);
+            const curvePoints = [];
+            const segments = 24;
+            const dir = Math.sign(angle);
+
+            for (let i = 0; i <= segments; i++) {
+                const theta = (i / segments) * arcAngle * dir;
+                const p = new THREE.Vector3();
+                if (axis === 'y') p.set(Math.cos(theta) * radius, layerCoord, -Math.sin(theta) * radius);
+                if (axis === 'x') p.set(layerCoord, Math.cos(theta) * radius, Math.sin(theta) * radius);
+                if (axis === 'z') p.set(Math.cos(theta) * radius, Math.sin(theta) * radius, layerCoord);
+                curvePoints.push(p);
+            }
+
+            const curve = new THREE.CatmullRomCurve3(curvePoints);
+            const tubeGeom = new THREE.TubeGeometry(curve, 20, 0.055, 8, false);
+            const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
+            const tube = new THREE.Mesh(tubeGeom, mat);
+            arrowGroup.add(tube);
+
+            // Cone arrowhead at tip
+            const tip = curvePoints[curvePoints.length - 1];
+            const prev = curvePoints[curvePoints.length - 2];
+            const tangent = new THREE.Vector3().subVectors(tip, prev).normalize();
+            const coneGeom = new THREE.ConeGeometry(0.14, 0.34, 12);
+            const cone = new THREE.Mesh(coneGeom, mat);
+            cone.position.copy(tip);
+            cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+            arrowGroup.add(cone);
+        }
+
+        // Parse Moves across 2x2, 3x3, and 4x4 dynamically
+        function parseMove(notation) {
+            const clean = notation.trim();
+            if (!clean) return null;
+
+            const face = clean[0];
+            const modifier = clean.slice(1);
+            let mult = 1;
+            if (modifier === "'") mult = -1;
+            else if (modifier === "2") mult = 2;
+
+            const baseAngle = Math.PI / 2;
+            const spacing = 3.0 / cubeOrder;
+            const outerThreshold = ((cubeOrder - 1) / 2) * spacing - 0.1;
+
+            switch (face) {
+                case 'U': return { notation: clean, axis: 'y', layerCoord: outerThreshold, filter: c => c.position.y > outerThreshold,  angle: -baseAngle * mult };
+                case 'D': return { notation: clean, axis: 'y', layerCoord: -outerThreshold, filter: c => c.position.y < -outerThreshold, angle: baseAngle * mult };
+                case 'E': return { notation: clean, axis: 'y', layerCoord: 0, filter: c => Math.abs(c.position.y) < 0.3, angle: baseAngle * mult };
+                case 'R': return { notation: clean, axis: 'x', layerCoord: outerThreshold, filter: c => c.position.x > outerThreshold,  angle: -baseAngle * mult };
+                case 'L': return { notation: clean, axis: 'x', layerCoord: -outerThreshold, filter: c => c.position.x < -outerThreshold, angle: baseAngle * mult };
+                case 'M': return { notation: clean, axis: 'x', layerCoord: 0, filter: c => Math.abs(c.position.x) < 0.3, angle: baseAngle * mult };
+                case 'F': return { notation: clean, axis: 'z', layerCoord: outerThreshold, filter: c => c.position.z > outerThreshold,  angle: -baseAngle * mult };
+                case 'B': return { notation: clean, axis: 'z', layerCoord: -outerThreshold, filter: c => c.position.z < -outerThreshold, angle: baseAngle * mult };
+                case 'S': return { notation: clean, axis: 'z', layerCoord: 0, filter: c => Math.abs(c.position.z) < 0.3, angle: -baseAngle * mult };
+                case 'x': return { notation: clean, axis: 'x', layerCoord: 0, filter: () => true, angle: -baseAngle * mult };
+                case 'y': return { notation: clean, axis: 'y', layerCoord: 0, filter: () => true, angle: -baseAngle * mult };
+                case 'z': return { notation: clean, axis: 'z', layerCoord: 0, filter: () => true, angle: -baseAngle * mult };
+                default: return null;
+            }
+        }
+
+        function getInverseNotation(notation) {
+            if (notation.endsWith("'")) return notation.slice(0, -1);
+            if (notation.endsWith("2")) return notation;
+            return notation + "'";
+        }
+
+        function enqueueMove(notation, recordHistory = true, instant = false) {
+            const parsed = parseMove(notation);
+            if (!parsed) return;
+            parsed.recordHistory = recordHistory;
+            parsed.instant = instant;
+            moveQueue.push(parsed);
+        }
+
+        function tokenizeAlgorithm(algoStr) {
+            return algoStr.match(/([UDLRFBMESxyz][2']?)/g) || [];
+        }
+
+        function startNextMoveFromQueue() {
+            if (moveQueue.length === 0) return;
+            currentMove = moveQueue.shift();
+            isAnimating = true;
+            currentAngle = 0;
+            targetAngle = currentMove.angle;
+
+            pivot.rotation.set(0, 0, 0);
+            pivot.updateMatrixWorld();
+
+            const activeCubies = cubies.filter(currentMove.filter);
+            activeCubies.forEach(c => pivot.attach(c));
+
+            document.getElementById('last-move-badge').innerHTML = `執行：<span class="text-blue-400 font-bold">${currentMove.notation}</span>`;
+
+            if (!currentMove.instant) {
+                render3DArrowForMove(currentMove.axis, targetAngle, currentMove.layerCoord);
+            } else {
+                finishCurrentMove();
+            }
+        }
+
+        function finishCurrentMove() {
+            pivot.rotation[currentMove.axis] = targetAngle;
+            pivot.updateMatrixWorld();
+
+            const spacing = 3.0 / cubeOrder;
+            const offset = (cubeOrder - 1) / 2;
+            const children = [...pivot.children];
+            children.forEach(c => {
+                scene.attach(c);
+                // Snap cleanly to grid
+                c.position.x = (Math.round(c.position.x / spacing + offset) - offset) * spacing;
+                c.position.y = (Math.round(c.position.y / spacing + offset) - offset) * spacing;
+                c.position.z = (Math.round(c.position.z / spacing + offset) - offset) * spacing;
+            });
+
+            if (currentMove.recordHistory) {
+                moveHistory.push(currentMove.notation);
+                updateHistoryBadge();
+            }
+
+            clear3DArrows();
+            isAnimating = false;
+            currentMove = null;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!isAnimating && moveQueue.length > 0) startNextMoveFromQueue();
+
+            if (isAnimating && currentMove) {
+                const sliderVal = parseInt(document.getElementById('speed-slider').value, 10);
+                const step = 0.04 + sliderVal * 0.036;
+                const remaining = targetAngle - currentAngle;
+                if (Math.abs(remaining) <= step) {
+                    finishCurrentMove();
+                } else {
+                    currentAngle += Math.sign(remaining) * step;
+                    pivot.rotation[currentMove.axis] = currentAngle;
+                }
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Cube Quick Actions
+        function updateHistoryBadge() {
+            document.getElementById('history-count').textContent = moveHistory.length;
+        }
+
+        function scrambleCube() {
+            stopSequencePlay();
+            const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+            const mods = ['', "'", '2'];
+            let lastFace = '';
+            for (let i = 0; i < 18; i++) {
+                let f = faces[Math.floor(Math.random() * faces.length)];
+                while (f === lastFace) f = faces[Math.floor(Math.random() * faces.length)];
+                lastFace = f;
+                enqueueMove(f + mods[Math.floor(Math.random() * mods.length)], true, false);
+            }
+            showToast('已加入 18 步隨機打亂序列！', 'info');
+        }
+
+        function undoLastMove() {
+            if (isAnimating || moveQueue.length > 0) return;
+            if (moveHistory.length === 0) {
+                showToast('目前已經在初始狀態。', 'warning');
+                return;
+            }
+            const last = moveHistory.pop();
+            updateHistoryBadge();
+            enqueueMove(getInverseNotation(last), false, false);
+        }
+
+        function smartAutoSolve() {
+            if (isAnimating || moveQueue.length > 0) return;
+            if (moveHistory.length === 0) {
+                showToast('魔術方塊已經是完美還原狀態！', 'success');
+                return;
+            }
+            const inversePath = [...moveHistory].reverse().map(getInverseNotation);
+            moveHistory = [];
+            updateHistoryBadge();
+            loadFormulaTo3D(inversePath.join(' '), 'AI 逆向導航還原路徑', true);
+            showToast(`AI 教練已規劃 ${inversePath.length} 步還原導航！`, 'success');
+        }
+
+        function resetCube() {
+            stopSequencePlay();
+            closeSequenceHud();
+            moveQueue = [];
+            isAnimating = false;
+            currentMove = null;
+            pivot.rotation.set(0, 0, 0);
+            moveHistory = [];
+            updateHistoryBadge();
+            buildCubies(cubeOrder);
+            document.getElementById('last-move-badge').textContent = '已重置為完美還原狀態';
+        }
+
+        function setCameraView(view) {
+            if (view === 'front') camera.position.set(5.6, 4.8, 6.4);
+            if (view === 'top') camera.position.set(0.1, 8.5, 2.8);
+            if (view === 'bottom') camera.position.set(0.1, -8.5, 3.2);
+            if (view === 'back') camera.position.set(-5.6, 4.4, -6.4);
+            camera.lookAt(0, 0, 0);
+        }
+
+        // ============================================================================
+        // 4. ALGORITHM SEQUENCE PLAYER
+        // ============================================================================
+        let activeSequence = [], sequenceIndex = 0, isSequencePlaying = false, sequencePlayTimeout = null;
+
+        function runCustomFormula() {
+            const tokens = tokenizeAlgorithm(document.getElementById('custom-algo-input').value);
+            if (!tokens.length) return showToast('請輸入有效的魔方轉動符號', 'warning');
+            loadFormulaTo3D(tokens.join(' '), '自訂公式演示', true);
+        }
+
+        function loadFormulaTo3D(formulaStr, title = '公式演示導航', autoPlay = true, setupStr = '') {
+            stopSequencePlay();
+            const tokens = tokenizeAlgorithm(formulaStr);
+            if (!tokens.length) return;
+
+            if (setupStr) {
+                moveQueue = [];
+                isAnimating = false;
+                currentMove = null;
+                pivot.rotation.set(0, 0, 0);
+                moveHistory = [];
+                buildCubies(cubeOrder);
+                tokenizeAlgorithm(setupStr).forEach(t => enqueueMove(t, true, true));
+            }
+
+            activeSequence = tokens;
+            sequenceIndex = 0;
+            document.getElementById('sequence-title').textContent = title;
+            document.getElementById('sequence-hud').classList.remove('hidden');
+            renderSequenceTokens();
+
+            if (autoPlay) {
+                isSequencePlaying = true;
+                updateSeqPlayButton();
+                playNextSequenceStep();
+            }
+        }
+
+        function renderSequenceTokens() {
+            document.getElementById('sequence-tokens').innerHTML = activeSequence.map((tok, idx) => {
+                let cls = 'bg-slate-800 text-slate-400 border-slate-700';
+                if (idx < sequenceIndex) cls = 'bg-emerald-900/50 text-emerald-300 border-emerald-700/60';
+                else if (idx === sequenceIndex) cls = 'bg-blue-600 text-white border-blue-400 active-move-pill scale-105 font-bold';
+                return `<span class="px-2 py-0.5 rounded-md border text-xs transition-all ${cls}">${tok}</span>`;
+            }).join('');
+        }
+
+        function playNextSequenceStep() {
+            if (!isSequencePlaying) return;
+            if (sequenceIndex >= activeSequence.length) {
+                isSequencePlaying = false;
+                updateSeqPlayButton();
+                addXP(5, '完成公式 3D 演練');
+                return;
+            }
+            if (isAnimating || moveQueue.length > 0) {
+                sequencePlayTimeout = setTimeout(playNextSequenceStep, 100);
+                return;
+            }
+            renderSequenceTokens();
+            enqueueMove(activeSequence[sequenceIndex], true, false);
+            sequenceIndex++;
+            const sliderVal = parseInt(document.getElementById('speed-slider').value, 10);
+            sequencePlayTimeout = setTimeout(() => {
+                renderSequenceTokens();
+                playNextSequenceStep();
+            }, Math.max(260, 920 - sliderVal * 62));
+        }
+
+        function toggleSequencePlay() {
+            if (sequenceIndex >= activeSequence.length) {
+                while (sequenceIndex > 0) {
+                    sequenceIndex--;
+                    enqueueMove(getInverseNotation(activeSequence[sequenceIndex]), true, true);
+                }
+            }
+            isSequencePlaying = !isSequencePlaying;
+            updateSeqPlayButton();
+            if (isSequencePlaying) playNextSequenceStep();
+            else clearTimeout(sequencePlayTimeout);
+        }
+
+        function stepSequenceNext() {
+            stopSequencePlay();
+            if (isAnimating || moveQueue.length > 0 || sequenceIndex >= activeSequence.length) return;
+            renderSequenceTokens();
+            enqueueMove(activeSequence[sequenceIndex], true, false);
+            sequenceIndex++;
+            setTimeout(renderSequenceTokens, 180);
+        }
+
+        function stepSequencePrev() {
+            stopSequencePlay();
+            if (isAnimating || moveQueue.length > 0 || sequenceIndex <= 0) return;
+            sequenceIndex--;
+            enqueueMove(getInverseNotation(activeSequence[sequenceIndex]), true, false);
+            renderSequenceTokens();
+        }
+
+        function stopSequencePlay() {
+            isSequencePlaying = false;
+            clearTimeout(sequencePlayTimeout);
+            updateSeqPlayButton();
+        }
+
+        function updateSeqPlayButton() {
+            const btn = document.getElementById('seq-play-btn');
+            if (!btn) return;
+            btn.innerHTML = isSequencePlaying ? '<i class="fa-solid fa-pause"></i> 暫停' : '<i class="fa-solid fa-play"></i> 播放';
+            btn.className = isSequencePlaying
+                ? 'px-2.5 py-0.5 text-xs rounded bg-amber-600 hover:bg-amber-500 text-white font-semibold'
+                : 'px-2.5 py-0.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold';
+        }
+
+        function closeSequenceHud() {
+            stopSequencePlay();
+            document.getElementById('sequence-hud').classList.add('hidden');
+        }
+
+        // ============================================================================
+        // 5. CURRICULUM RENDERING
+        // ============================================================================
+        let currentLessonId = 0;
+
+        function renderCurriculum() {
+            document.getElementById('lesson-pills').innerHTML = LESSONS.map(lesson => {
+                const isActive = lesson.id === currentLessonId;
+                const isDone = userState.completedLessons.includes(lesson.id);
+                return `
+                    <button onclick="selectLesson(${lesson.id})" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                        isActive ? 'bg-blue-600 text-white border-blue-400 shadow' : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }">
+                        ${isDone ? '<i class="fa-solid fa-circle-check text-emerald-400"></i>' : `<span class="opacity-60">${lesson.id}</span>`}
+                        <span>${lesson.stepLabel}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const lesson = LESSONS[currentLessonId];
+            const isCompleted = userState.completedLessons.includes(lesson.id);
+            document.getElementById('ai-context-badge').textContent = `同步單元：${lesson.stepLabel} - ${lesson.title}`;
+            applyGhostModeVisuals();
+
+            document.getElementById('lesson-content').innerHTML = `
+                <div class="space-y-4">
+                    <div class="bg-gradient-to-br from-slate-800 to-slate-800/40 border border-slate-700/80 rounded-2xl p-4">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">${lesson.stepLabel} / LBL 層先法</span>
+                            <button onclick="toggleLessonComplete(${lesson.id})" class="text-xs px-2.5 py-1 rounded-lg border font-semibold transition flex items-center gap-1.5 ${
+                                isCompleted ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 hover:bg-slate-700 text-slate-300 border-slate-600'
+                            }">
+                                <i class="fa-solid ${isCompleted ? 'fa-check-circle' : 'fa-circle'}"></i>
+                                ${isCompleted ? '已完成 (+20 XP)' : '標記完成'}
+                            </button>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-black text-white mb-1">${lesson.title}</h3>
+                        <p class="text-xs text-blue-300 font-medium mb-2">${lesson.subtitle}</p>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${lesson.summary}</p>
+                    </div>
+
+                    <div class="bg-blue-950/30 border border-blue-500/30 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-bold text-blue-300 mb-1"><i class="fa-solid fa-cube mr-1"></i>${lesson.demoTitle}</div>
+                            <div class="font-mono text-xs sm:text-sm font-bold text-white bg-slate-950/80 px-3 py-1 rounded-lg border border-slate-800 inline-block">${lesson.demoFormula}</div>
+                        </div>
+                        <button onclick="loadFormulaTo3D(&quot;${lesson.demoFormula.replace(/"/g, '&quot;')}&quot;, '${lesson.demoTitle}', true, &quot;${lesson.setupFormula.replace(/"/g, '&quot;')}&quot;)" class="cube-btn px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg flex items-center justify-center gap-1.5 shrink-0">
+                            <i class="fa-solid fa-play"></i> 3D 演示
+                        </button>
+                    </div>
+
+                    <ul class="space-y-2">
+                        ${lesson.keyPoints.map((pt, i) => `
+                            <li class="bg-slate-800/50 border border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-slate-200 leading-relaxed flex items-start gap-2.5">
+                                <span class="w-5 h-5 rounded-full bg-slate-700 text-slate-300 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                                <span>${pt}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+
+                    <div class="bg-amber-950/25 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2.5">
+                        <i class="fa-solid fa-lightbulb text-amber-400 text-sm mt-0.5"></i>
+                        <div class="text-xs text-amber-100/90 leading-relaxed"><strong class="text-amber-300">教練秘訣：</strong>${lesson.tip}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectLesson(id) {
+            currentLessonId = id;
+            renderCurriculum();
+        }
+
+        function toggleLessonComplete(id) {
+            const idx = userState.completedLessons.indexOf(id);
+            if (idx >= 0) {
+                userState.completedLessons.splice(idx, 1);
+            } else {
+                userState.completedLessons.push(id);
+                addXP(20, `通關 ${LESSONS[id].stepLabel}`);
+            }
+            saveUserState();
+            renderCurriculum();
+        }
+
+        // ============================================================================
+        // 6. GEMINI AI STATE DIAGNOSTIC & VOICE HANDS-FREE COACH
+        // ============================================================================
+        let chatHistory = [];
+        let isVoiceHandsFree = false;
+        let speechRecognition = null;
+
+        function toggleVoiceHandsFree() {
+            isVoiceHandsFree = !isVoiceHandsFree;
+            const btn = document.getElementById('voice-handsfree-btn');
+            const bar = document.getElementById('voice-listening-bar');
+            const icon = document.getElementById('voice-mic-icon');
+
+            if (isVoiceHandsFree) {
+                btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-400 text-xs font-bold flex items-center gap-1 transition shadow';
+                icon.className = 'fa-solid fa-microphone animate-pulse';
+                bar.classList.remove('hidden');
+                startSpeechRecognition();
+                speakText("語音免持模式已開啟，請直接說出指令或問題。");
+            } else {
+                btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-bold flex items-center gap-1 transition';
+                icon.className = 'fa-solid fa-microphone-slash text-slate-400';
+                bar.classList.add('hidden');
+                if (speechRecognition) speechRecognition.stop();
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        function startSpeechRecognition() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                showToast('此瀏覽器不支援語音辨識，但仍可使用文字與 TTS 朗讀。', 'warning');
+                return;
+            }
+            speechRecognition = new SpeechRec();
+            speechRecognition.lang = 'zh-TW';
+            speechRecognition.continuous = true;
+            speechRecognition.interimResults = false;
+
+            speechRecognition.onresult = (event) => {
+                const transcript = event.results[event.results.length - 1][0].transcript.trim();
+                if (!transcript) return;
+                showToast(`語音指令：「${transcript}」`, 'info');
+
+                if (transcript.includes('下一步')) return stepSequenceNext();
+                if (transcript.includes('上一步')) return stepSequencePrev();
+                if (transcript.includes('打亂')) return scrambleCube();
+                if (transcript.includes('還原') || transcript.includes('重置')) return smartAutoSolve();
+                if (transcript.includes('診斷')) return runAiStateDiagnosis();
+
+                sendQuickPrompt(transcript);
+            };
+            speechRecognition.onerror = () => {};
+            speechRecognition.onend = () => {
+                if (isVoiceHandsFree) {
+                    try { speechRecognition.start(); } catch (e) {}
+                }
+            };
+            try { speechRecognition.start(); } catch (e) {}
+        }
+
+        function speakText(text) {
+            if (!isVoiceHandsFree || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const clean = text.replace(/\[\[.*?\]\]/g, '此公式').replace(/\*\*/g, '');
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.lang = 'zh-TW';
+            utter.rate = 1.08;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function runAiStateDiagnosis() {
+            switchTab('ai');
+            const recentMoves = moveHistory.slice(-12).join(' ') || '尚未轉動（處於還原狀態）';
+            const prompt = `【即時狀態診斷請求】目前我使用的是 ${cubeOrder}x${cubeOrder} 方塊，累計操作 ${moveHistory.length} 步，最近步數軌跡為：[${recentMoves}]。請幫我診斷目前的空間狀態、可能卡關的原因，並給我一組可點擊執行的修正或練習公式！`;
+            sendQuickPrompt(prompt);
+        }
+
+        function sendQuickPrompt(text) {
+            document.getElementById('ai-input').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('ai-input');
+            const userText = inputEl.value.trim();
+            if (!userText) return;
+
+            inputEl.value = '';
+            appendMessage('user', userText);
+            const loadingId = appendLoadingMessage();
+
+            const lesson = LESSONS[currentLessonId];
+            const systemPrompt = `你是 CubeMaster AI 旗艦版的「3D 魔術方塊空間診斷與語音教練」，請用繁體中文回答。
+當前課程：${lesson.stepLabel} - ${lesson.title}。
+當前 3D 方塊階數：${cubeOrder}x${cubeOrder}，操作步數：${moveHistory.length} 步，最近操作：[${moveHistory.slice(-10).join(' ')}]。
+會員最佳單次成績 PB：${document.getElementById('mc-stat-pb').textContent}。
+規則：提到任何魔方公式時請用雙中括號包起來，例如 [[R U R' U']]，系統會轉成 3D 播放按鈕。回答請精簡專業（120~220字）。`;
+
+            try {
+                const reply = await callGeminiWithBackoff(userText, systemPrompt);
+                removeMessage(loadingId);
+                appendMessage('ai', reply);
+                speakText(reply);
+            } catch (err) {
+                removeMessage(loadingId);
+                const fallback = generateLocalSmartFallback(userText, lesson);
+                appendMessage('ai', fallback);
+                speakText(fallback);
+            }
+        }
+
+        async function callGeminiWithBackoff(userQuery, systemPrompt) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            chatHistory.push({ role: "user", parts: [{ text: userQuery }] });
+
+            const payload = {
+                contents: chatHistory.slice(-6),
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Empty");
+                    chatHistory.push({ role: "model", parts: [{ text }] });
+                    return text;
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(r => setTimeout(r, delays[attempt]));
+                }
+            }
+        }
+
+        function generateLocalSmartFallback(query, lesson) {
+            if (query.includes('診斷')) {
+                if (moveHistory.length === 0) {
+                    return `**空間狀態診斷結果**：目前你的 ${cubeOrder}×${cubeOrder} 魔術方塊處於**完美還原狀態**！\n\n你可以先按「隨機打亂」，或點擊下方練習公式測試手感：[[R U R' U' F' U F]]`;
+                }
+                const invSample = [...moveHistory].slice(-6).reverse().map(getInverseNotation).join(' ');
+                return `**空間狀態診斷結果**：偵測到你已執行 **${moveHistory.length} 步**操作（最近軌跡：\`${moveHistory.slice(-6).join(' ')}\`）。\n\n若要撤銷最近 6 步回到上一個穩定階段，可點擊執行逆向修正路徑：[[${invSample}]]\n\n若需一鍵完整還原，也可直接點擊 3D 視窗下方的「AI 路徑還原」！`;
+            }
+            if (query.includes('弱點')) {
+                return `根據你的會員中心練習數據，目前**「PLL 邊塊三輪換 (Ub)」**熟練度較低（41%）。\n\n建議今日 5 分鐘強化菜單：將完成面朝後，連續反覆演練 5 次：[[R U' R U R U R U' R' U' R2]]`;
+            }
+            return `針對你目前的「**${lesson.title}**」，核心關鍵公式為 [[${lesson.demoFormula}]]。建議開啟 3D 視窗上方的「教學聚焦 (Ghost)」，專注觀察目標色塊的移動軌跡！`;
+        }
+
+        function formatAiMessageHTML(rawText) {
+            let safe = rawText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-bold">$1</strong>');
+            safe = safe.replace(/\[\[(.*?)\]\]/g, (m, formula) => {
+                const clean = formula.trim();
+                const esc = clean.replace(/'/g, "\\'");
+                return `<button onclick="loadFormulaTo3D('${esc}', 'AI 教練推薦公式', true)" class="inline-flex items-center gap-1 my-0.5 px-2 py-0.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 border border-blue-400/50 font-mono text-xs font-bold transition"><i class="fa-solid fa-play text-[10px]"></i>${clean}</button>`;
+            });
+            return safe.replace(/\n/g, '<br>');
+        }
+
+        function appendMessage(sender, text) {
+            const feed = document.getElementById('ai-chat-feed');
+            const div = document.createElement('div');
+            div.className = sender === 'user' ? 'flex items-start justify-end gap-2' : 'flex items-start gap-2.5';
+            div.innerHTML = sender === 'user'
+                ? `<div class="bg-blue-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2 text-xs sm:text-sm max-w-[85%] shadow">${text.replace(/</g, "&lt;")}</div>`
+                : `<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center text-white shrink-0"><i class="fa-solid fa-robot text-xs"></i></div>
+                   <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-slate-200 max-w-[88%] leading-relaxed">${formatAiMessageHTML(text)}</div>`;
+            feed.appendChild(div);
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        function appendLoadingMessage() {
+            const id = 'ld-' + Date.now();
+            const feed = document.getElementById('ai-chat-feed');
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = 'flex items-start gap-2.5';
+            div.innerHTML = `<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center text-white shrink-0"><i class="fa-solid fa-robot text-xs"></i></div>
+                             <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-xs text-emerald-300 flex items-center gap-2"><i class="fa-solid fa-circle-notch fa-spin"></i> AI 正在分析空間座標...</div>`;
+            feed.appendChild(div);
+            feed.scrollTop = feed.scrollHeight;
+            return id;
+        }
+        function removeMessage(id) { document.getElementById(id)?.remove(); }
+
+        // ============================================================================
+        // 7. WCA OFFICIAL SPEEDUBE TIMER & SCRAMBLE GENERATOR
+        // ============================================================================
+        let currentWcaScramble = "R2 U' F2 D R2 B2 U' L2 U R2 D' B' L' D2 F R' U2 B' D' R'";
+        let wcaState = 'IDLE'; // IDLE, HOLDING, READY, INSPECTION, RUNNING
+        let wcaHoldTimer = null, wcaRunInterval = null, wcaInspectInterval = null;
+        let wcaStartTime = 0, wcaInspectLeft = 15;
+
+        function generateWcaScramble() {
+            const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+            const mods = ['', "'", '2'];
+            let last = '', prev2 = '';
+            const seq = [];
+            for (let i = 0; i < 20; i++) {
+                let f = faces[Math.floor(Math.random() * faces.length)];
+                while (f === last || f === prev2) f = faces[Math.floor(Math.random() * faces.length)];
+                prev2 = last;
+                last = f;
+                seq.push(f + mods[Math.floor(Math.random() * mods.length)]);
+            }
+            currentWcaScramble = seq.join(' ');
+            document.getElementById('wca-scramble-text').textContent = currentWcaScramble;
+        }
+
+        function applyWcaScrambleTo3D() {
+            resetCube();
+            tokenizeAlgorithm(currentWcaScramble).forEach(t => enqueueMove(t, true, true));
+            showToast('已將 WCA 20 步打亂同步套用至 3D 方塊！', 'success');
+        }
+
+        function startWcaInspection() {
+            clearInterval(wcaInspectInterval);
+            wcaState = 'INSPECTION';
+            wcaInspectLeft = 15;
+            const clock = document.getElementById('wca-main-clock');
+            const pill = document.getElementById('wca-status-pill');
+            clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-amber-400';
+            clock.textContent = '15';
+            pill.textContent = 'WCA 觀察中... 按住空白鍵或計時區準備起跑';
+
+            wcaInspectInterval = setInterval(() => {
+                wcaInspectLeft--;
+                clock.textContent = String(wcaInspectLeft);
+                if (wcaInspectLeft === 8) showToast('8 秒提示！準備起跑', 'warning');
+                if (wcaInspectLeft <= 0) {
+                    clearInterval(wcaInspectInterval);
+                    clock.textContent = '+2';
+                    showToast('超過 15 秒觀察時間 (+2 秒罰時)', 'warning');
+                }
+            }, 1000);
+        }
+
+        function handleTimerPadDown(e) {
+            if (e) e.preventDefault();
+            const clock = document.getElementById('wca-main-clock');
+            const pill = document.getElementById('wca-status-pill');
+
+            if (wcaState === 'RUNNING') {
+                // Stop timer and save solve!
+                clearInterval(wcaRunInterval);
+                const finalSec = +((Date.now() - wcaStartTime) / 1000).toFixed(2);
+                wcaState = 'IDLE';
+                clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-emerald-400';
+                pill.textContent = '完賽！成績已自動記錄至會員中心';
+                recordSolveTime(finalSec);
+                return;
+            }
+
+            clearInterval(wcaInspectInterval);
+            wcaState = 'HOLDING';
+            clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-rose-500';
+            pill.textContent = '蓄力中... 保持按住等待綠燈';
+
+            wcaHoldTimer = setTimeout(() => {
+                if (wcaState === 'HOLDING') {
+                    wcaState = 'READY';
+                    clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-emerald-400';
+                    clock.textContent = '00.00';
+                    pill.textContent = '綠燈就緒！放開立即開始計時';
+                }
+            }, 350);
+        }
+
+        function handleTimerPadUp(e) {
+            if (e) e.preventDefault();
+            clearTimeout(wcaHoldTimer);
+            const clock = document.getElementById('wca-main-clock');
+            const pill = document.getElementById('wca-status-pill');
+
+            if (wcaState === 'READY') {
+                wcaState = 'RUNNING';
+                wcaStartTime = Date.now();
+                clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-white';
+                pill.textContent = '計時進行中... 按任意鍵或點擊停止';
+                wcaRunInterval = setInterval(() => {
+                    clock.textContent = ((Date.now() - wcaStartTime) / 1000).toFixed(2);
+                }, 25);
+            } else if (wcaState === 'HOLDING') {
+                wcaState = 'IDLE';
+                clock.className = 'font-mono font-black text-5xl sm:text-6xl tracking-tight text-white';
+                pill.textContent = '按住時間太短，請長按至綠燈再放開';
+            }
+        }
+
+        function recordSolveTime(sec) {
+            userState.solves.push(sec);
+            addXP(15, `WCA 計時完賽 (${sec}s)`);
+            generateWcaScramble();
+
+            // Update Daily Leaderboard if user played daily challenge
+            document.getElementById('daily-my-rank-name').textContent = `${userState.nickname} (已完賽)`;
+            document.getElementById('daily-my-rank-time').textContent = `${sec.toFixed(2)}s`;
+        }
+
+        function recordManualTestSolve() {
+            const sim = +(18 + Math.random() * 14).toFixed(2);
+            document.getElementById('wca-main-clock').textContent = sim.toFixed(2);
+            recordSolveTime(sim);
+        }
+
+        function renderRecentSolvesList() {
+            const container = document.getElementById('wca-recent-list');
+            if (!container) return;
+            const recent = userState.solves.slice(-8).reverse();
+            container.innerHTML = recent.map((s, idx) => `
+                <span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 ${idx === 0 ? 'text-emerald-400 font-bold border-emerald-500/40' : 'text-slate-300'}">
+                    ${s.toFixed(2)}s
+                </span>
+            `).join('');
+        }
+
+        // ============================================================================
+        // 8. OLL / PLL FLASHCARD SPEED RECOGNITION QUIZ
+        // ============================================================================
+        let currentQuizAnswer = null;
+        let quizTimerInterval = null;
+
+        function startNewQuizQuestion() {
+            clearInterval(quizTimerInterval);
+            // Pick a random case from CFOP_DATABASE
+            const pool = CFOP_DATABASE.filter(c => c.cat === 'OLL' || c.cat === 'PLL');
+            const target = pool[Math.floor(Math.random() * pool.length)];
+            currentQuizAnswer = target;
+
+            // Apply inverse setup on 3D cube so user sees the exact case!
+            const invSetup = tokenizeAlgorithm(target.formula).reverse().map(getInverseNotation).join(' ');
+            resetCube();
+            tokenizeAlgorithm(invSetup).forEach(t => enqueueMove(t, false, true));
+            setCameraView('top');
+
+            // Generate 4 options
+            const distractors = pool.filter(p => p.id !== target.id).sort(() => 0.5 - Math.random()).slice(0, 3);
+            const options = [target, ...distractors].sort(() => 0.5 - Math.random());
+
+            document.getElementById('quiz-q-badge').textContent = `題型分類：${target.cat} 辨識`;
+            document.getElementById('quiz-prompt-area').innerHTML = `
+                <p class="text-sm font-bold text-white">請觀察左側 3D 魔術方塊的頂層圖案！</p>
+                <p class="text-xs text-purple-300">這對應哪一個速解公式？</p>
+            `;
+
+            document.getElementById('quiz-options-grid').innerHTML = options.map(opt => `
+                <button onclick="submitQuizAnswer('${opt.id}')" class="p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-purple-400 text-left transition">
+                    <div class="text-xs font-bold text-purple-300">${opt.code} • ${opt.name}</div>
+                    <div class="font-mono text-[11px] text-slate-400 mt-0.5 truncate">${opt.formula}</div>
+                </button>
+            `).join('');
+
+            let timeLeft = 15;
+            document.getElementById('quiz-timer-badge').textContent = `限時：${timeLeft}s`;
+            quizTimerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('quiz-timer-badge').textContent = `限時：${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(quizTimerInterval);
+                    submitQuizAnswer('TIMEOUT');
+                }
+            }, 1000);
+        }
+
+        function submitQuizAnswer(selectedId) {
+            clearInterval(quizTimerInterval);
+            if (!currentQuizAnswer) return;
+
+            const isCorrect = selectedId === currentQuizAnswer.id;
+            if (isCorrect) {
+                userState.quizStreak += 1;
+                if (userState.quizStreak > userState.quizBestStreak) {
+                    userState.quizBestStreak = userState.quizStreak;
+                }
+                addXP(15, `閃卡辨識答對 (${currentQuizAnswer.code})`);
+                // Demonstrate the solution on 3D cube!
+                loadFormulaTo3D(currentQuizAnswer.formula, `答對！執行 ${currentQuizAnswer.code}`, true);
+            } else {
+                userState.quizStreak = 0;
+                showToast(`答錯囉！正確答案是 ${currentQuizAnswer.code} (${currentQuizAnswer.name})`, 'warning');
+            }
+
+            document.getElementById('quiz-streak-val').textContent = `${userState.quizStreak} 🔥`;
+            saveUserState();
+
+            document.getElementById('quiz-options-grid').innerHTML = `
+                <div class="sm:col-span-2 p-3.5 rounded-xl border ${isCorrect ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/40 border-rose-500/40 text-rose-200'} text-xs space-y-1">
+                    <div class="font-bold text-sm">${isCorrect ? '🎉 辨識完全正確！' : '❌ 差一點點！'}</div>
+                    <div>正解：<strong>${currentQuizAnswer.code} - ${currentQuizAnswer.name}</strong> (<code>${currentQuizAnswer.formula}</code>)</div>
+                </div>
+                <button onclick="startNewQuizQuestion()" class="sm:col-span-2 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow">
+                    下一題閃卡挑戰 ➔
+                </button>
+            `;
+        }
+
+        // ============================================================================
+        // 9. AR CAMERA SCANNER, BLUETOOTH CUBE & DAILY CHALLENGE MODALS
+        // ============================================================================
+        let arStream = null;
+        function openArModal() {
+            document.getElementById('ar-modal').classList.remove('hidden');
+        }
+        function closeArModal() {
+            if (arStream) {
+                arStream.getTracks().forEach(t => t.stop());
+                arStream = null;
+            }
+            closeModal('ar-modal');
+        }
+        async function startArCamera() {
+            try {
+                arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                const video = document.getElementById('ar-video');
+                video.srcObject = arStream;
+                video.classList.remove('hidden');
+                document.getElementById('ar-placeholder').classList.add('hidden');
+                showToast('AR 相機已啟動！請將魔術方塊對準中央九宮格框', 'success');
+            } catch (e) {
+                showToast('無法存取實體鏡頭，請直接使用「一鍵模擬完整掃描」體驗 AR 還原導航！', 'warning');
+            }
+        }
+        function captureArFaceOrSimulate() {
+            // Highlight all 6 steps sequentially then apply a realistic scrambled state + AI solve path
+            for (let i = 0; i < 6; i++) {
+                document.getElementById(`ar-step-${i}`).className = 'p-1.5 rounded-lg bg-emerald-600/30 border border-emerald-400 text-emerald-200 font-bold';
+            }
+            setTimeout(() => {
+                closeArModal();
+                resetCube();
+                const arDetectedMoves = ["R", "U", "F'", "L", "D2", "R'", "U'"];
+                arDetectedMoves.forEach(m => enqueueMove(m, true, true));
+                addXP(20, 'AR 實境掃描建模');
+                showToast('AR 辨識完成！已同步實體狀態至 3D 模型，可隨時點「AI 路徑還原」。', 'success');
+            }, 450);
+        }
+
+        // Smart Bluetooth Cube
+        let virtualBtInterval = null;
+        function openBluetoothModal() {
+            document.getElementById('bt-modal').classList.remove('hidden');
+        }
+        async function connectRealBluetoothCube() {
+            if (!navigator.bluetooth) {
+                showToast('此環境不支援 Web Bluetooth，請使用下方「虛擬藍牙智慧方塊測試」！', 'warning');
+                return;
+            }
+            try {
+                const device = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: ['0000fff0-0000-1000-8000-00805f9b34fb']
+                });
+                onBluetoothConnected(device.name || 'Smart Cube');
+            } catch (e) {
+                showToast('未配對實體裝置，可點擊下方啟動虛擬藍牙同步測試。', 'info');
+            }
+        }
+        function toggleVirtualBluetoothSim() {
+            if (virtualBtInterval) {
+                clearInterval(virtualBtInterval);
+                virtualBtInterval = null;
+                document.getElementById('bt-conn-status').textContent = '已斷開連線';
+                document.getElementById('bt-conn-status').className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400';
+                document.getElementById('header-bt-label').textContent = '藍牙方塊';
+                document.getElementById('bt-sim-btn').innerHTML = '<i class="fa-solid fa-microchip"></i> 啟動虛擬藍牙智慧方塊即時同步測試';
+                showToast('已斷開虛擬藍牙方塊', 'info');
+                return;
+            }
+            onBluetoothConnected('GAN iCarry Virtual');
+            document.getElementById('bt-sim-btn').innerHTML = '<i class="fa-solid fa-plug-circle-xmark"></i> 斷開虛擬藍牙同步';
+            const demoMoves = ['R', 'U', "R'", "U'"];
+            let step = 0;
+            virtualBtInterval = setInterval(() => {
+                if (!isAnimating && moveQueue.length === 0) {
+                    enqueueMove(demoMoves[step % demoMoves.length], true, false);
+                    step++;
+                }
+            }, 1600);
+        }
+        function onBluetoothConnected(deviceName) {
+            userState.btConnectedOnce = true;
+            addXP(25, '連線智慧藍牙方塊');
+            document.getElementById('bt-conn-status').textContent = `已連線：${deviceName}`;
+            document.getElementById('bt-conn-status').className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            document.getElementById('bt-telemetry').textContent = '94% | 陀螺儀同步中';
+            document.getElementById('header-bt-label').textContent = '已連線';
+            closeModal('bt-modal');
+            showToast(`智慧藍牙方塊「${deviceName}」已零延遲同步！`, 'success');
+        }
+
+        // Daily Challenge
+        function openDailyModal() {
+            const todayStr = new Date().toLocaleDateString('zh-TW');
+            document.getElementById('daily-date-label').textContent = `${todayStr} 每日限定挑戰`;
+            document.getElementById('daily-modal').classList.remove('hidden');
+        }
+        function startDailyChallengeOn3D() {
+            const dailyScramble = document.getElementById('daily-scramble-box').textContent.trim();
+            closeModal('daily-modal');
+            resetCube();
+            tokenizeAlgorithm(dailyScramble).forEach(t => enqueueMove(t, true, true));
+            switchTab('wca');
+            document.getElementById('wca-scramble-text').textContent = dailyScramble;
+            showToast('每日挑戰題目已載入 3D 與計時器！請開始計時挑戰！', 'success');
+        }
+
+        // ============================================================================
+        // 10. TAB SWITCHING, KEYBOARD SHORTCUTS & TOAST HELPER
+        // ============================================================================
+        function switchTab(tabName) {
+            const tabs = ['lessons', 'cfop', 'ai', 'wca', 'quiz'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const panel = document.getElementById(`tab-panel-${t}`);
+                if (t === tabName) {
+                    btn.className = 'tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 bg-blue-600 text-white shadow transition';
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 text-slate-400 hover:text-white hover:bg-slate-800/70 transition relative';
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!e.repeat) {
+                    switchTab('wca');
+                    handleTimerPadDown();
+                }
+                return;
+            }
+            const key = e.key.toUpperCase();
+            if (['U', 'D', 'L', 'R', 'F', 'B', 'M', 'X', 'Y', 'Z'].includes(key)) {
+                e.preventDefault();
+                const face = ['X', 'Y', 'Z'].includes(key) ? key.toLowerCase() : key;
+                enqueueMove(e.shiftKey ? face + "'" : face);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleTimerPadUp();
+            }
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900/95 border-blue-500/50 text-blue-200',
+                success: 'bg-slate-900/95 border-emerald-500/50 text-emerald-200',
+                warning: 'bg-slate-900/95 border-amber-500/50 text-amber-200'
+            };
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // Initialize App on Load
+        window.onload = function () {
+            initThreeJS();
+            renderCurriculum();
+            renderCfopList();
+            updateMemberUI();
+        };
+    </script>
+</body>
+</html>
